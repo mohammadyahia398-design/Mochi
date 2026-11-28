@@ -1,10 +1,12 @@
 package com.mochi.adapter.instagram
 
 import android.app.Activity
-import android.content.res.Configuration
+import android.database.ContentObserver
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -102,7 +104,7 @@ private object InstagramTabBarAdapter {
     private const val PILL_INSET_DP = 4f
     private const val PILL_ANIMATION_MS = 250L
 
-    fun install(activity: Activity, bar: ViewGroup) {
+    fun install(bar: ViewGroup, config: GlassConfig) {
         if (bar.getTag(R.id.mochi_instagram_installation) != null) return
         val host = bar.parent as? ViewGroup ?: return
         val tabs = InstagramTarget.navigationTabResourceNames.mapNotNull { name ->
@@ -111,7 +113,7 @@ private object InstagramTabBarAdapter {
         }
         if (tabs.size < MIN_RECOGNIZED_TABS || bar.width <= 0 || bar.height <= 0) return
 
-        val installation = Installation(activity, bar, host, tabs)
+        val installation = Installation(bar, host, tabs, config)
         bar.setTag(R.id.mochi_instagram_installation, installation)
         try {
             installation.attach()
@@ -121,15 +123,28 @@ private object InstagramTabBarAdapter {
         }
     }
 
+    fun applyConfig(bar: ViewGroup, config: InstagramRuntimeConfig) {
+        if (!config.shouldApply) {
+            uninstall(bar)
+            return
+        }
+        val installation = bar.getTag(R.id.mochi_instagram_installation) as? Installation
+        if (installation != null) {
+            installation.updateConfig(config.glass)
+        } else {
+            install(bar, config.glass)
+        }
+    }
+
     fun uninstall(bar: ViewGroup) {
         (bar.getTag(R.id.mochi_instagram_installation) as? Installation)?.dispose()
     }
 
     private class Installation(
-        activity: Activity,
         private val bar: ViewGroup,
         host: ViewGroup,
         private val tabs: List<View>,
+        initialConfig: GlassConfig,
     ) : View.OnAttachStateChangeListener {
         private val density = bar.resources.displayMetrics.density
         private val originalBackground = bar.background
@@ -144,13 +159,13 @@ private object InstagramTabBarAdapter {
             isClickable = false
             isFocusable = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            config = glassConfig(activity, true)
+            config = initialConfig.sanitized()
         }
         private val pill = GlassView(bar.context).apply {
             isClickable = false
             isFocusable = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            config = glassConfig(activity, false)
+            config = initialConfig.sanitized()
         }
         private val preDraw = ViewTreeObserver.OnPreDrawListener {
             safeUpdatePill()
@@ -162,6 +177,13 @@ private object InstagramTabBarAdapter {
         init {
             glass.backdropSource = InstagramBackdropSource(host, bar, glass)
             pill.backdropSource = InstagramBackdropSource(host, bar, pill)
+        }
+
+        fun updateConfig(config: GlassConfig) {
+            if (disposed) return
+            val safe = config.sanitized()
+            glass.config = safe
+            pill.config = safe
         }
 
         fun attach() {
@@ -240,29 +262,6 @@ private object InstagramTabBarAdapter {
             pill.release()
         }
     }
-
-    private fun glassConfig(activity: Activity, strong: Boolean): GlassConfig {
-        val night = (activity.resources.configuration.uiMode and
-            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val tint = if (night) GlassConfig.DARK_GLASS_COLOR else GlassConfig.LIGHT_GLASS_COLOR
-        return if (strong) {
-            GlassConfig(
-                transparency = 0.72f, blurDp = 12f, saturation = 1.3f, glassColor = tint,
-                highlightIntensity = 0.72f, shadowIntensity = 0.38f, reflectionIntensity = 0.68f,
-                cornerRadiusDp = GlassConfig.CAPSULE, refractionHeightDp = 16f,
-                refractionAmountDp = 10f, chromaticAberration = 0.25f,
-                animationIntensity = 0.55f, backdropResolutionScale = 0.33f,
-            )
-        } else {
-            GlassConfig(
-                transparency = 0.42f, blurDp = 10f, saturation = 1.25f, glassColor = tint,
-                highlightIntensity = 0.58f, shadowIntensity = 0.24f, reflectionIntensity = 0.5f,
-                cornerRadiusDp = GlassConfig.CAPSULE, refractionHeightDp = 12f,
-                refractionAmountDp = 8f, chromaticAberration = 0.18f,
-                animationIntensity = 0.65f, backdropResolutionScale = 0.33f,
-            )
-        }
-    }
 }
 
 /** Watches Instagram windows and attaches only when the expected bottom-tab hierarchy exists. */
@@ -276,8 +275,11 @@ private object InstagramRuntime {
             decor.setTag(R.id.mochi_instagram_watcher, watcher)
             decor.viewTreeObserver.takeIf { it.isAlive }?.addOnGlobalLayoutListener(watcher)
             decor.addOnAttachStateChangeListener(watcher)
+            watcher.start()
+        } else {
+            watcher.refreshConfig()
+            watcher.scan()
         }
-        watcher.scan()
     }
 
     fun onActivityDestroying(activity: Activity) {
@@ -290,7 +292,37 @@ private object InstagramRuntime {
         private val activityRef = WeakReference(activity)
         private val decorRef = WeakReference(decor)
         private var currentBarRef: WeakReference<ViewGroup>? = null
+        private var runtimeConfig = InstagramRuntimeConfig.unavailable()
         private var disposed = false
+        private val configObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                refreshConfig()
+            }
+        }
+
+        fun start() {
+            val activity = activityRef.get() ?: return dispose()
+            try {
+                activity.contentResolver.registerContentObserver(
+                    MochiRuntimeContract.SETTINGS_URI,
+                    false,
+                    configObserver,
+                )
+            } catch (error: Exception) {
+                android.util.Log.w("MOCHI-Instagram", "Could not observe MOCHI settings; will refresh on resume", error)
+            }
+            refreshConfig()
+        }
+
+        fun refreshConfig() {
+            if (disposed) return
+            val activity = activityRef.get() ?: return dispose()
+            val next = InstagramRuntimeConfigClient.read(activity)
+            if (next != runtimeConfig) {
+                runtimeConfig = next
+                scan()
+            }
+        }
 
         override fun onGlobalLayout() = scan()
 
@@ -311,23 +343,34 @@ private object InstagramRuntime {
                 candidate.width <= 0 || candidate.height <= 0
             ) return
 
+            currentBarRef = WeakReference(candidate)
+            if (!runtimeConfig.shouldApply) {
+                InstagramTabBarAdapter.uninstall(candidate)
+                return
+            }
+
             // Tablet side rails are deferred; this batch handles phone bottom navigation only.
             val railId = decor.resources.getIdentifier("ls_nav_bar", "id", InstagramTarget.PACKAGE_NAME)
             val railVisible = railId != 0 && decor.findViewById<View>(railId)?.isShown == true
             val isWide = activity.resources.configuration.smallestScreenWidthDp >= 600
             if (railVisible || isWide) {
-                currentBarRef = WeakReference(candidate)
+                InstagramTabBarAdapter.uninstall(candidate)
                 return
             }
-            if (candidate.getTag(R.id.mochi_instagram_installation) == null) {
-                InstagramTabBarAdapter.install(activity, candidate)
-            }
-            currentBarRef = WeakReference(candidate)
+            InstagramTabBarAdapter.applyConfig(candidate, runtimeConfig)
         }
 
         fun dispose() {
             if (disposed) return
             disposed = true
+            val activity = activityRef.get()
+            if (activity != null) {
+                try {
+                    activity.contentResolver.unregisterContentObserver(configObserver)
+                } catch (_: Exception) {
+                    // The observer may already have been detached by process teardown.
+                }
+            }
             val decor = decorRef.get()
             if (decor != null) {
                 decor.viewTreeObserver.takeIf { it.isAlive }?.removeOnGlobalLayoutListener(this)
