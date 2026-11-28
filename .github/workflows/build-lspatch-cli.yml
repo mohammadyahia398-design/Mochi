@@ -110,7 +110,14 @@ jobs:
           chmod +x "$NINJA_DIR/ninja"
           echo "$NINJA_DIR" >> "$GITHUB_PATH"
           export PATH="$NINJA_DIR:$PATH"
+
+          # AGP selects the Ninja binary bundled beside the Android SDK CMake
+          # package, so replace that runner-local binary as well as PATH.
+          CMAKE_NINJA="$ANDROID_HOME/cmake/3.31.6/bin/ninja"
+          mkdir -p "$(dirname "$CMAKE_NINJA")"
+          ln -sf "$NINJA_DIR/ninja" "$CMAKE_NINJA"
           test "$(ninja --version)" = "1.13.1"
+          test "$("$CMAKE_NINJA" --version)" = "1.13.1"
 
       - name: Report and enforce patched CLI dependency versions
         working-directory: lspatch
