@@ -51,6 +51,9 @@ jobs:
       - name: Verify Gradle configuration
         run: gradle --no-daemon help
 
+      - name: Validate safe Instagram patch scripts
+        run: bash -n scripts/patch-instagram-safe.sh scripts/verify-patched-apk.sh
+
       - name: Audit resolved runtime dependencies
         run: gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath
 

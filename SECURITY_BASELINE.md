@@ -51,7 +51,7 @@ Why this route:
 - The default CLI signature-bypass level is 0. We will keep it disabled unless a separately reviewed, demonstrated compatibility need arises.
 - The patcher source adds `QUERY_ALL_PACKAGES` only in manager mode and adds extra permissions only when explicitly requested. Our intended integrated CLI invocation will not enable manager mode, add permissions, request cleartext traffic, inject a DocumentsProvider, or use Google-services replacement.
 
-This is a candidate selected for controlled testing, not yet approved for installation.
+This is a candidate selected for controlled testing, not yet approved for installation. The approved command policy is documented in `PATCH_POLICY.md`; the wrapper and verifier in `scripts/` force the no-manager, signature-bypass-level-0 mode and compare the patched manifest with the original before installation.
 
 ## Pinned compatibility fixes used by the CLI build
 
@@ -100,7 +100,7 @@ This is a source-level review of the repository revision above, not a guarantee 
 - a complete resolved dependency/SBOM review and dependency integrity pinning;
 - review of the exact loader/core commits and all native code included in the patched APK;
 - verification that the final merged MOCHI module has no sensitive permissions;
-- verification of the patched APK's package ID, signing identity, module scope, and embedded files;
+- verification of the patched APK's package ID, signing identity, module scope, embedded files, and permission diff using the safe patch wrapper;
 - a clean CI build and runtime testing on the actual HONOR device.
 
 Do not uninstall the official Instagram app until a tested patched APK is available and its installation path is confirmed. Uninstalling can remove local drafts and other on-device app data.
