@@ -24,6 +24,7 @@ kotlin {
 }
 dependencies {
     implementation(project(":instagram-adapter"))
+    implementation(project(":engine"))
 
     // Official AndroidX libraries: Compose UI + Material 3 and persistent Preferences DataStore.
     implementation("androidx.activity:activity-compose:1.13.0")
