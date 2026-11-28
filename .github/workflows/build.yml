@@ -14,8 +14,6 @@ on:
 permissions:
   contents: read
 
-# Give every commit its own run. Rapid pushes must not cancel the build
-# that is validating the preceding commit.
 concurrency:
   group: mochi-build-${{ github.run_id }}
   cancel-in-progress: false
@@ -41,8 +39,6 @@ jobs:
       - name: Install Android 37 platform
         run: |
           sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
-          # SDK Manager installs API 37 as android-37.0, while AGP resolves compileSdk 37
-          # using the canonical android-37 directory name.
           test -d "${ANDROID_HOME}/platforms/android-37.0"
           if [ ! -e "${ANDROID_HOME}/platforms/android-37" ]; then
             ln -s android-37.0 "${ANDROID_HOME}/platforms/android-37"
@@ -69,20 +65,52 @@ jobs:
           :app:assembleDebug
           --stacktrace
 
-      - name: Enforce zero Android permissions in the merged APK
+      - name: Enforce no sensitive permissions in the merged APK
         shell: bash
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           AAPT="${ANDROID_HOME}/build-tools/36.0.0/aapt"
+          APKANALYZER="$(find "${ANDROID_HOME}/cmdline-tools" -type f -name apkanalyzer | head -n 1)"
           test -f "$APK"
           test -x "$AAPT"
+          test -n "$APKANALYZER"
           "$AAPT" dump permissions "$APK" | tee /tmp/mochi-apk-permissions.txt
-          if grep -E 'uses-permission(-sdk-[0-9]+)?:' /tmp/mochi-apk-permissions.txt; then
-            echo "SECURITY GATE FAILED: the merged MOCHI APK requests an Android permission."
-            exit 1
-          fi
-          echo "SECURITY GATE PASSED: the merged MOCHI APK requests zero Android permissions."
+          "$APKANALYZER" manifest print "$APK" > /tmp/mochi-merged-manifest.xml
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          manifest = ET.parse("/tmp/mochi-merged-manifest.xml").getroot()
+          android = "{http://schemas.android.com/apk/res/android}"
+          allowed = "com.mochi.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+
+          uses = {
+              node.get(android + "name")
+              for node in manifest
+              if node.tag in {"uses-permission", "uses-permission-sdk-23"}
+          }
+          unexpected = sorted(name for name in uses if name and name != allowed)
+          if unexpected:
+              print("SECURITY GATE FAILED: unexpected Android permissions:")
+              for name in unexpected:
+                  print(" - " + name)
+              sys.exit(1)
+
+          declaration = next(
+              (
+                  node for node in manifest.findall("permission")
+                  if node.get(android + "name") == allowed
+              ),
+              None,
+          )
+          if allowed in uses:
+              if declaration is None or declaration.get(android + "protectionLevel") != "signature":
+                  print("SECURITY GATE FAILED: AndroidX receiver permission is not signature-only.")
+                  sys.exit(1)
+              print("Allowed: AndroidX's app-private signature permission for non-exported dynamic receivers.")
+          print("SECURITY GATE PASSED: no network, camera, microphone, contacts, SMS, call-log, location, storage, package-query, overlay, install, boot, notification or other sensitive permissions.")
+          PY
 
       - name: Upload debug APK and engine AAR
         uses: actions/upload-artifact@v6

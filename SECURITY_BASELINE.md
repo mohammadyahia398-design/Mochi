@@ -76,7 +76,8 @@ The dedicated CLI workflow prints the resolved dependency graphs for the patcher
 
 ## Source-level MOCHI observations
 
-- The MOCHI app manifest declares no Android permissions. It exposes only the launcher Activity and a settings provider.
+- The MOCHI app manifest itself declares no Android permissions. It exposes only the launcher Activity and a settings provider.
+- The final merged APK currently includes one AndroidX-generated permission: `com.mochi.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. AndroidX declares it with `protectionLevel="signature"`; it is an app-private guard used to keep dynamic receivers non-exported on older Android versions. It does not grant network, media, contacts, camera, microphone, location, SMS, account, or device-control access. It does not trigger a user permission prompt.
 - The provider's `call` method accepts one read-only settings method, checks the caller package and UID package list, and returns bounded visual parameters. Its general query/insert/update/delete surfaces are inert.
 - DataStore stores only visual values such as blur, tint, transparency, and animation intensity.
 - The adapter hooks Activity lifecycle methods and does not implement message APIs, account APIs, network APIs, accessibility services, camera/microphone capture, or input automation.
@@ -85,7 +86,7 @@ The dedicated CLI workflow prints the resolved dependency graphs for the patcher
 
 ## CI privacy gate
 
-The merged debug MOCHI APK is checked after assembly with Android's `aapt dump permissions`. The build fails if *any* `uses-permission` entry appears in the final MOCHI APK. The manifest also explicitly removes common network, camera, microphone, contacts, SMS, call-log, location, media/storage, package-query, overlay, boot and notification permissions if a dependency attempts to merge them.
+The merged debug MOCHI APK is inspected after assembly. The build fails if any permission other than the exact AndroidX dynamic-receiver signature permission appears, and it verifies that this permission is declared with signature protection. The manifest also explicitly removes common network, camera, microphone, contacts, SMS, call-log, location, media/storage, package-query, overlay, boot and notification permissions if a dependency attempts to merge them.
 
 This is a guardrail, not proof that arbitrary future native code is safe. A new dependency or permission must be reviewed before the gate is changed.
 
@@ -98,7 +99,7 @@ An Xposed module executes inside Instagram's process. That means the module tech
 This is a source-level review of the repository revision above, not a guarantee of zero vulnerabilities. Before a modified Instagram APK is considered installable, the project still needs:
 - a complete resolved dependency/SBOM review and dependency integrity pinning;
 - review of the exact loader/core commits and all native code included in the patched APK;
-- verification that the final merged MOCHI module has zero permissions;
+- verification that the final merged MOCHI module has no sensitive permissions;
 - verification of the patched APK's package ID, signing identity, module scope, and embedded files;
 - a clean CI build and runtime testing on the actual HONOR device.
 
