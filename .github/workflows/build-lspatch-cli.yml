@@ -6,6 +6,7 @@ on:
       - ".github/workflows/build-lspatch-cli.yml"
       - "LOADER_SOURCES.lock"
       - "loader-patches/security-dependencies.patch"
+      - "loader-patches/vector-gson.patch"
       - "SECURITY_BASELINE.md"
   pull_request:
   workflow_dispatch:
@@ -79,6 +80,11 @@ jobs:
             services/libxposed \
             xposed/libxposed
 
+          test "$(git -C lspatch/core rev-parse HEAD)" = "c4a701aadbf9b4c7a7a65046fe4b9be322a909da"
+
+          # The loader uses Gson from Vector's version catalog as well as the LSPatch catalog.
+          git -C lspatch/core apply ../../loader-patches/vector-gson.patch
+
           # LSPlant contains the DEX builder as a nested submodule; DEX builder
           # itself pins the header-only parallel-hashmap dependency.
           git -C lspatch/core/external/lsplant submodule update --init lsplant/src/main/jni/external/dex_builder
@@ -125,7 +131,7 @@ jobs:
           grep -F "commons-io:commons-io:2.22.0" /tmp/mochi-lspatch-dependencies.txt
           grep -F "com.google.code.gson:gson:2.15.0" /tmp/mochi-lspatch-dependencies.txt
 
-          if grep -E "bcpkix-jdk15on:1.70|bcprov-jdk15on:1.70|guava:32.0.1-jre|commons-io:commons-io:2.20.0|gson:2.13.1" /tmp/mochi-lspatch-dependencies.txt; then
+          if grep -E "bcpkix-jdk15on:1.70|bcprov-jdk15on:1.70|guava:32.0.1-jre|commons-io:commons-io:2.20.0|gson:2.13.1|gson:2.14.0" /tmp/mochi-lspatch-dependencies.txt; then
             echo "SECURITY FAILURE: a superseded loader dependency is still resolved."
             exit 1
           fi

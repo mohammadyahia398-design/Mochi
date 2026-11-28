@@ -1,4 +1,5 @@
 # Pinned source commits used by the manager-free LSPatch CLI build.
+# Vector core root commit (gitlink in LSPatch): c4a701aadbf9b4c7a7a65046fe4b9be322a909da.
 # Format: path relative to lspatch/core, followed by exact gitlink commit SHA.
 external/apache/commons-lang e66ad3dd2e8538e24940d97179c960a60dd25495
 external/axml/manifest-editor c238e28f3a1a0275c38945aa4f646b065d3f5889
