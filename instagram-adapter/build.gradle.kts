@@ -4,7 +4,7 @@ plugins {
 }
 android {
     namespace = "com.mochi.adapter.instagram"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig { minSdk = 33 }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

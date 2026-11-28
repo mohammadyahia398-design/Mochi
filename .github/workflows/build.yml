@@ -14,15 +14,17 @@ on:
 permissions:
   contents: read
 
+# Give every commit its own run. Rapid pushes must not cancel the build
+# that is validating the preceding commit.
 concurrency:
-  group: mochi-build-${{ github.ref }}
-  cancel-in-progress: true
+  group: mochi-build-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   build:
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
 
@@ -31,9 +33,18 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 37 platform
+        run: sdkmanager "platforms;android-37" "build-tools;36.0.0"
+
       - uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "8.11.1"
+          gradle-version: "9.3.1"
+
+      - name: Verify Gradle configuration
+        run: gradle --no-daemon help
 
       - name: Run all unit tests and build MOCHI modules
         run: >

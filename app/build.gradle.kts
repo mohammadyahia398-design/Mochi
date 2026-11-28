@@ -5,7 +5,7 @@ plugins {
 }
 android {
     namespace = "com.mochi.app"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = "com.mochi.app"
         minSdk = 33
@@ -26,13 +26,14 @@ dependencies {
     implementation(project(":instagram-adapter"))
     implementation(project(":engine"))
 
-    // Official AndroidX libraries: Compose UI + Material 3 and persistent Preferences DataStore.
+    // Keep every Compose artifact on one tested release train via the official BOM.
+    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
     implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.compose.ui:ui:1.13.0")
-    implementation("androidx.compose.ui:ui-tooling-preview:1.13.0")
-    implementation("androidx.compose.material3:material3:1.5.0")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
     implementation("androidx.datastore:datastore-preferences:1.3.0")
 
-    debugImplementation("androidx.compose.ui:ui-tooling:1.13.0")
+    debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
 }

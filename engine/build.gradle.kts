@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.mochi.glass"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         // RuntimeShader (AGSL) needs API 33. Same minimum as the InstaGlass reference.
