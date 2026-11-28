@@ -1,0 +1,7 @@
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -69,2 +69,2 @@
+ agp-apksig = { group = "com.android.tools.build", name = "apksig", version.ref = "agp" }
+-gson = { module = "com.google.code.gson:gson", version = "2.14.0" }
++gson = { module = "com.google.code.gson:gson", version = "2.15.0" }

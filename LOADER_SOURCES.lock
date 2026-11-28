@@ -1,0 +1,13 @@
+# Pinned source commits used by the manager-free LSPatch CLI build.
+# Vector core root commit (gitlink in LSPatch): c4a701aadbf9b4c7a7a65046fe4b9be322a909da.
+# Format: path relative to lspatch/core, followed by exact gitlink commit SHA.
+external/apache/commons-lang e66ad3dd2e8538e24940d97179c960a60dd25495
+external/axml/manifest-editor c238e28f3a1a0275c38945aa4f646b065d3f5889
+external/dobby 05a09ac6807a6bb1726350e40ea4b127c1c79809
+external/fmt 21d4cc15c8a2a3536aab5623258ba3b3dae573ce
+external/lsplant 49d2e5641dfb222e24cd1fc0e9968a5a00496baa
+external/xz-embedded ae63ae3a36ed01724674e8f3d750dc47bf125410
+services/libxposed 3318940876192e29cf6ab07637e899e22a87ebf0
+xposed/libxposed 39cac0845771547c9c67a3e3ce255af110a54a0e
+external/lsplant/lsplant/src/main/jni/external/dex_builder ac7fb2230954ee311808bad469b0db501f31bfb8
+external/lsplant/lsplant/src/main/jni/external/dex_builder/external/parallel_hashmap 0cd57d29a959256ed66b2afdd1009928fc625d09

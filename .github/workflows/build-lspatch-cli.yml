@@ -1,0 +1,170 @@
+name: Build rootless LSPatch CLI
+
+on:
+  push:
+    paths:
+      - ".github/workflows/build-lspatch-cli.yml"
+      - "LOADER_SOURCES.lock"
+      - "loader-patches/security-dependencies.patch"
+      - "loader-patches/vector-gson.patch"
+      - "SECURITY_BASELINE.md"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lspatch-cli-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  build-cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: ""
+
+      - name: Install pinned Android build tools
+        run: |
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0" \
+            "ndk;29.0.13113456" "ndk;29.0.14206865" "cmake;3.31.6"
+          test -d "${ANDROID_HOME}/platforms/android-37.0"
+          if [ ! -e "${ANDROID_HOME}/platforms/android-37" ]; then
+            ln -s android-37.0 "${ANDROID_HOME}/platforms/android-37"
+          fi
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Fetch and verify pinned LSPatch and Vector sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone https://github.com/JingMatrix/LSPatch.git lspatch
+          git -C lspatch checkout --detach 4d573639e4192c33afb3f1b76b16fc248dbeb830
+          git -C lspatch config user.name "MOCHI reproducible build"
+          git -C lspatch config user.email "mochi-ci@users.noreply.github.com"
+          git -C lspatch apply ../loader-patches/security-dependencies.patch
+
+          # Android 17 ART jfieldID fix: this commit changes only the Vector core gitlink.
+          git -C lspatch fetch --no-tags https://github.com/hyowonbernabe/LSPatch.git ba20bceec4116aba06067cfdb626abc7858667e7
+          git -C lspatch cherry-pick FETCH_HEAD
+
+          # 16 KiB APK entry alignment fix: this commit changes only alignment constants.
+          git -C lspatch fetch --no-tags https://github.com/2B-4G10/LSPatch.git bfe019ecdbc27be999a9c6c03850300e9bdd8df2
+          git -C lspatch cherry-pick FETCH_HEAD
+
+          EXPECTED_CORE="c4a701aadbf9b4c7a7a65046fe4b9be322a909da"
+          ACTUAL_CORE="$(git -C lspatch ls-tree HEAD core | awk '{print $3}')"
+          test "$ACTUAL_CORE" = "$EXPECTED_CORE"
+
+          # Fetch only submodules used by the manager-free CLI path. LSPlt, daemon,
+          # Zygisk and manager-only trees are deliberately not initialized.
+          git -C lspatch submodule update --init core
+          git -C lspatch/core submodule update --init \
+            external/apache/commons-lang \
+            external/axml/manifest-editor \
+            external/dobby \
+            external/fmt \
+            external/lsplant \
+            external/xz-embedded \
+            services/libxposed \
+            xposed/libxposed
+
+          test "$(git -C lspatch/core rev-parse HEAD)" = "c4a701aadbf9b4c7a7a65046fe4b9be322a909da"
+
+          # The loader uses Gson from Vector's version catalog as well as the LSPatch catalog.
+          git -C lspatch/core apply ../../loader-patches/vector-gson.patch
+
+          # LSPlant contains the DEX builder as a nested submodule; DEX builder
+          # itself pins the header-only parallel-hashmap dependency.
+          git -C lspatch/core/external/lsplant submodule update --init lsplant/src/main/jni/external/dex_builder
+          git -C lspatch/core/external/lsplant/lsplant/src/main/jni/external/dex_builder submodule update --init external/parallel_hashmap
+
+          while read -r path expected; do
+            actual="$(git -C "lspatch/core/$path" rev-parse HEAD)"
+            if [[ "$actual" != "$expected" ]]; then
+              echo "Submodule pin mismatch: $path expected $expected, got $actual"
+              exit 1
+            fi
+          done < <(grep -v '^#' LOADER_SOURCES.lock)
+
+      - name: Install pinned Ninja for C++20 module support
+        shell: bash
+        run: |
+          set -euo pipefail
+          NINJA_DIR="$RUNNER_TEMP/ninja-1.13.1"
+          mkdir -p "$NINJA_DIR"
+          curl -fsSL "https://github.com/ninja-build/ninja/releases/download/v1.13.1/ninja-linux.zip" -o "$NINJA_DIR/ninja-linux.zip"
+          echo "0830252db77884957a1a4b87b05a1e2d9b5f658b8367f82999a941884cbe0238  $NINJA_DIR/ninja-linux.zip" | sha256sum -c -
+          unzip -q "$NINJA_DIR/ninja-linux.zip" -d "$NINJA_DIR"
+          chmod +x "$NINJA_DIR/ninja"
+          echo "$NINJA_DIR" >> "$GITHUB_PATH"
+          export PATH="$NINJA_DIR:$PATH"
+
+          # AGP selects the Ninja binary bundled beside the Android SDK CMake
+          # package, so replace that runner-local binary as well as PATH.
+          CMAKE_NINJA="$ANDROID_HOME/cmake/3.31.6/bin/ninja"
+          mkdir -p "$(dirname "$CMAKE_NINJA")"
+          ln -sf "$NINJA_DIR/ninja" "$CMAKE_NINJA"
+          test "$(ninja --version)" = "1.13.1"
+          test "$("$CMAKE_NINJA" --version)" = "1.13.1"
+
+      - name: Report and enforce patched CLI dependency versions
+        working-directory: lspatch
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            ./gradlew --no-daemon :jar:dependencies --configuration runtimeClasspath
+            ./gradlew --no-daemon :patch:dependencies --configuration runtimeClasspath
+            ./gradlew --no-daemon :apkzlib:dependencies --configuration runtimeClasspath
+            ./gradlew --no-daemon :patch-loader:dependencies --configuration releaseRuntimeClasspath
+            ./gradlew --no-daemon :meta-loader:dependencies --configuration releaseRuntimeClasspath
+          } | tee /tmp/mochi-lspatch-dependencies.txt
+
+          grep -F "org.bouncycastle:bcpkix-jdk18on:1.87" /tmp/mochi-lspatch-dependencies.txt
+          grep -F "org.bouncycastle:bcprov-jdk18on:1.87" /tmp/mochi-lspatch-dependencies.txt
+          grep -F "com.google.guava:guava:33.7.2-jre" /tmp/mochi-lspatch-dependencies.txt
+          grep -F "commons-io:commons-io:2.22.0" /tmp/mochi-lspatch-dependencies.txt
+          grep -F "com.google.code.gson:gson:2.15.0" /tmp/mochi-lspatch-dependencies.txt
+
+          if grep -E "bcpkix-jdk15on:1.70|bcprov-jdk15on:1.70|guava:32.0.1-jre|commons-io:commons-io:2.20.0|gson:2.13.1|gson:2.14.0" /tmp/mochi-lspatch-dependencies.txt; then
+            echo "SECURITY FAILURE: a superseded loader dependency is still resolved."
+            exit 1
+          fi
+
+      - name: Build manager-free integrated patcher
+        working-directory: lspatch
+        run: ./gradlew --no-daemon :jar:buildRelease --stacktrace
+
+      - name: Verify CLI and embedded runtime payload
+        working-directory: lspatch
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          jars=(out/release/*.jar)
+          test "${#jars[@]}" -eq 1
+          java -jar "${jars[0]}" --help
+          jar tf "${jars[0]}" | grep -Fx "assets/lspatch/metaloader.dex"
+          jar tf "${jars[0]}" | grep -Fx "assets/lspatch/loader.dex"
+          jar tf "${jars[0]}" | grep -Fx "assets/lspatch/so/arm64-v8a/liblspatch.so"
+          test ! -d out/release/manager
+
+      - name: Upload manager-free LSPatch CLI
+        uses: actions/upload-artifact@v6
+        with:
+          name: mochi-lspatch-cli-android17-16k
+          path: lspatch/out/release/*.jar
+          if-no-files-found: error
+          retention-days: 7
