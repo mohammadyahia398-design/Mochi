@@ -55,6 +55,9 @@ jobs:
       - name: Verify Gradle configuration
         run: gradle --no-daemon help
 
+      - name: Audit resolved runtime dependencies
+        run: gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath
+
       - name: Run all unit tests and build MOCHI modules
         run: >
           gradle --no-daemon
@@ -65,6 +68,21 @@ jobs:
           :app:testDebugUnitTest
           :app:assembleDebug
           --stacktrace
+
+      - name: Enforce zero Android permissions in the merged APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          AAPT="${ANDROID_HOME}/build-tools/36.0.0/aapt"
+          test -f "$APK"
+          test -x "$AAPT"
+          "$AAPT" dump permissions "$APK" | tee /tmp/mochi-apk-permissions.txt
+          if grep -E 'uses-permission(-sdk-[0-9]+)?:' /tmp/mochi-apk-permissions.txt; then
+            echo "SECURITY GATE FAILED: the merged MOCHI APK requests an Android permission."
+            exit 1
+          fi
+          echo "SECURITY GATE PASSED: the merged MOCHI APK requests zero Android permissions."
 
       - name: Upload debug APK and engine AAR
         uses: actions/upload-artifact@v6
