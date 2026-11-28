@@ -1,7 +1,7 @@
 diff --git a/apkzlib/build.gradle.kts b/apkzlib/build.gradle.kts
 --- a/apkzlib/build.gradle.kts
 +++ b/apkzlib/build.gradle.kts
-@@ -13,8 +13,8 @@ dependencies {
+@@ -14,7 +14,7 @@
      implementation("com.google.code.findbugs:jsr305:3.0.2")
 -    implementation("org.bouncycastle:bcpkix-jdk15on:1.70")
 -    implementation("org.bouncycastle:bcprov-jdk15on:1.70")
@@ -15,7 +15,7 @@ diff --git a/apkzlib/build.gradle.kts b/apkzlib/build.gradle.kts
 diff --git a/gradle/lspatch.versions.toml b/gradle/lspatch.versions.toml
 --- a/gradle/lspatch.versions.toml
 +++ b/gradle/lspatch.versions.toml
-@@ -17,9 +17,9 @@ ktfmt = "0.64"
+@@ -13,4 +13,4 @@
 -commons-io = "2.20.0"
 +commons-io = "2.22.0"
  beust-jcommander = "1.82"
