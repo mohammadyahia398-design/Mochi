@@ -90,7 +90,9 @@ The dedicated CLI workflow prints the resolved dependency graphs for the patcher
 
 The merged debug MOCHI APK is inspected after assembly. The build fails if any permission other than the exact AndroidX dynamic-receiver signature permission appears, and it verifies that this permission is declared with signature protection. The manifest also explicitly removes common network, camera, microphone, contacts, SMS, call-log, location, media/storage, package-query, overlay, boot and notification permissions if a dependency attempts to merge them.
 
-This is a guardrail, not proof that arbitrary future native code is safe. A new dependency or permission must be reviewed before the gate is changed.
+A source scanner also rejects network clients, messaging/contact/camera/microphone/location/storage/clipboard APIs, accessibility or input automation, process execution, and analytics/tracking SDKs in MOCHI production code. The scan is deliberately strict and runs in CI.
+
+These are guardrails, not proof that arbitrary future native code is safe. A new dependency or API must be reviewed before the gate is changed.
 
 ## Important process boundary
 

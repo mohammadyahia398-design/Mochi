@@ -52,7 +52,9 @@ jobs:
         run: gradle --no-daemon help
 
       - name: Validate safe Instagram patch scripts
-        run: bash -n scripts/patch-instagram-safe.sh scripts/verify-patched-apk.sh
+        run: |
+          bash -n scripts/patch-instagram-safe.sh scripts/verify-patched-apk.sh scripts/security-source-scan.sh
+          bash scripts/security-source-scan.sh
 
       - name: Audit resolved runtime dependencies
         run: gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath
