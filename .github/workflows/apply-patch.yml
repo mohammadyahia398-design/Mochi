@@ -24,39 +24,93 @@ jobs:
       - name: Unpack patch ZIP files safely
         run: |
           python3 - <<'PY'
-          import glob, os, posixpath, sys, zipfile
+          import glob
+          import os
+          import posixpath
+          import stat
+          import sys
+          import zipfile
 
+          MAX_ARCHIVE_BYTES = 50 * 1024 * 1024
+          MAX_FILE_BYTES = 25 * 1024 * 1024
+          MAX_TOTAL_BYTES = 150 * 1024 * 1024
+          MAX_FILES = 2000
+
+          root = os.path.realpath(".")
           archives = sorted(glob.glob("*.zip"))
           if not archives:
               print("No ZIP file found in the repository root.")
               sys.exit(0)
 
+          total_bytes = 0
+          total_files = 0
+          seen_paths = set()
+
           for archive in archives:
+              archive_size = os.path.getsize(archive)
+              if archive_size > MAX_ARCHIVE_BYTES:
+                  raise SystemExit(f"Archive is too large: {archive}")
+
               print(f"Processing {archive}")
-              with zipfile.ZipFile(archive) as zf:
-                  for info in zf.infolist():
-                      if info.is_dir():
-                          continue
+              try:
+                  with zipfile.ZipFile(archive) as zf:
+                      for info in zf.infolist():
+                          if info.is_dir():
+                              continue
 
-                      raw = info.filename.replace("\\", "/")
-                      name = posixpath.normpath(raw)
-                      if (name in ("", ".") or name.startswith("/")
-                              or name == ".." or name.startswith("../")
-                              or "/../" in f"/{name}/"):
-                          raise SystemExit(f"Unsafe ZIP path refused: {info.filename}")
+                          total_files += 1
+                          if total_files > MAX_FILES:
+                              raise SystemExit("Patch contains too many files.")
 
-                      if name == ".github" or name.startswith(".github/"):
-                          print(f"Skipping workflow path (managed separately): {name}")
-                          continue
+                          raw = info.filename.replace("\\", "/")
+                          parts = raw.split("/")
+                          if (not raw or raw.startswith("/") or
+                                  any(part == ".." for part in parts) or
+                                  any(part.lower() == ".git" for part in parts)):
+                              raise SystemExit(f"Unsafe ZIP path refused: {info.filename}")
 
-                      os.makedirs(os.path.dirname(name) or ".", exist_ok=True)
-                      with zf.open(info) as source, open(name, "wb") as target:
-                          target.write(source.read())
-                      print(f"Wrote {name}")
+                          mode = (info.external_attr >> 16) & 0xFFFF
+                          file_type = stat.S_IFMT(mode)
+                          if stat.S_ISLNK(mode) or file_type not in (0, stat.S_IFREG):
+                              raise SystemExit(f"Non-regular ZIP entry refused: {info.filename}")
+
+                          name = posixpath.normpath(raw)
+                          if name in ("", "."):
+                              raise SystemExit(f"Invalid ZIP path refused: {info.filename}")
+
+                          if name == ".github" or name.startswith(".github/"):
+                              print(f"Skipping workflow path (managed separately): {name}")
+                              continue
+
+                          if name in seen_paths:
+                              raise SystemExit(f"Duplicate ZIP path refused: {name}")
+                          seen_paths.add(name)
+
+                          if info.file_size > MAX_FILE_BYTES:
+                              raise SystemExit(f"Patch file is too large: {name}")
+                          total_bytes += info.file_size
+                          if total_bytes > MAX_TOTAL_BYTES:
+                              raise SystemExit("Patch expands beyond the total size limit.")
+
+                          destination = os.path.realpath(os.path.join(root, name))
+                          if os.path.commonpath((root, destination)) != root:
+                              raise SystemExit(f"ZIP path escapes the repository: {name}")
+
+                          os.makedirs(os.path.dirname(destination), exist_ok=True)
+                          with zf.open(info) as source:
+                              data = source.read(MAX_FILE_BYTES + 1)
+                          if len(data) != info.file_size or len(data) > MAX_FILE_BYTES:
+                              raise SystemExit(f"Invalid or oversized ZIP entry: {name}")
+
+                          with open(destination, "wb") as target:
+                              target.write(data)
+                          print(f"Wrote {name}")
+              except zipfile.BadZipFile as error:
+                  raise SystemExit(f"Invalid ZIP archive {archive}: {error}")
 
               os.remove(archive)
 
-          print("ZIP extraction completed.")
+          print("ZIP extraction completed safely.")
           PY
 
       - name: Commit extracted files
