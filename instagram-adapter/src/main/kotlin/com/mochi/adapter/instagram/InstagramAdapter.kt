@@ -1,7 +1,6 @@
 package com.mochi.adapter.instagram
 
 import android.app.Activity
-import android.content.res.Configuration
 import android.database.ContentObserver
 import android.graphics.Canvas
 import android.graphics.Color
@@ -105,7 +104,7 @@ private object InstagramTabBarAdapter {
     private const val PILL_INSET_DP = 4f
     private const val PILL_ANIMATION_MS = 250L
 
-    fun install(activity: Activity, bar: ViewGroup, config: GlassConfig) {
+    fun install(bar: ViewGroup, config: GlassConfig) {
         if (bar.getTag(R.id.mochi_instagram_installation) != null) return
         val host = bar.parent as? ViewGroup ?: return
         val tabs = InstagramTarget.navigationTabResourceNames.mapNotNull { name ->
@@ -133,7 +132,7 @@ private object InstagramTabBarAdapter {
         if (installation != null) {
             installation.updateConfig(config.glass)
         } else {
-            install(activity, bar, config.glass)
+            install(bar, config.glass)
         }
     }
 
@@ -263,6 +262,7 @@ private object InstagramTabBarAdapter {
             pill.release()
         }
     }
+}
 
 /** Watches Instagram windows and attaches only when the expected bottom-tab hierarchy exists. */
 private object InstagramRuntime {
