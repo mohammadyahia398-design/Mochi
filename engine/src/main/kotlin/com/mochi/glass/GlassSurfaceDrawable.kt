@@ -291,11 +291,22 @@ class GlassSurfaceDrawable(
 
     private fun drawGlassSurface(canvas: Canvas, cfg: GlassConfig, w: Float, h: Float, radius: Float) {
         // 1. What is behind the glass (blurred, saturated, refracted), if it was captured.
-        if (recorded && effectW > 0 && effectH > 0 && backdropSource?.hasBackdrop() == true) {
-            canvas.save()
-            canvas.scale(w / effectW, h / effectH)
-            canvas.drawRenderNode(backdropNode)
-            canvas.restore()
+        if (recorded && effectW > 0 && effectH > 0) {
+            val saveCount = canvas.save()
+            try {
+                canvas.scale(w / effectW, h / effectH)
+                canvas.drawRenderNode(backdropNode)
+            } catch (t: RuntimeException) {
+                // A stale or invalid RenderNode must degrade the surface, never crash the host app.
+                recorded = false
+                backdropFailed = true
+                backdropFailureCount = (backdropFailureCount + 1).coerceAtMost(8)
+                val delayMs = (250L shl (backdropFailureCount - 1)).coerceAtMost(MAX_BACKDROP_RETRY_DELAY_MS)
+                nextBackdropRetryAtMs = SystemClock.uptimeMillis() + delayMs
+                GlassLog.w("captured backdrop draw failed; using the safe tinted surface", t)
+            } finally {
+                canvas.restoreToCount(saveCount)
+            }
         }
         // 2. Colour tint.
         tintPaint.color = cfg.glassColor
