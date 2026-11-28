@@ -5,6 +5,11 @@
         android:label="MOCHI"
         android:supportsRtl="true"
         android:theme="@style/Theme.Mochi">
+        <provider
+            android:name=".runtime.MochiRuntimeConfigProvider"
+            android:authorities="${applicationId}.runtime"
+            android:exported="true"
+            android:grantUriPermissions="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true">
