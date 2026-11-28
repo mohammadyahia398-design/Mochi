@@ -68,7 +68,9 @@ The CLI build path `:jar:buildRelease` includes:
 - `:patch` and `:apkzlib`;
 - `:patch-loader` and `:meta-loader` payloads;
 - Vector core modules required by the hook runtime;
-- Commons IO, JCommander, Gson, Guava, Android apksig, Bouncy Castle, JSR-305, AutoValue annotations/processor, and hidden API bypass.
+- Commons IO 2.22.0, JCommander 1.82, Gson 2.15.0, Guava 33.7.2-jre, Android apksig 8.0.2, Bouncy Castle 1.87, JSR-305, AutoValue annotations/processor, and hidden API bypass.
+
+The upstream LSPatch pin had Bouncy Castle 1.70 and Guava 32.0.1-jre. Those are not accepted for our build: Bouncy Castle 1.70 falls inside current affected ranges for multiple 2026 advisories, and Guava 32.0.1-jre is affected by a 2026 deserialization resource-exhaustion advisory. The private build patch upgrades Bouncy Castle to 1.87 and Guava to 33.7.2-jre, and refreshes Commons IO and Gson. CI asserts the upgraded versions are actually resolved and rejects the old coordinates.
 
 The `:manager` module is intentionally excluded. Its manifest declares broad package visibility, Internet/network-state, package install/delete, foreground service, boot receiver and notification permissions; its source also includes network-backed module-store dependencies and Shizuku integration. None of those manager features is needed for the integrated CLI patch path.
 

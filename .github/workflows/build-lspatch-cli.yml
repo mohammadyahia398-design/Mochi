@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/build-lspatch-cli.yml"
       - "LOADER_SOURCES.lock"
+      - "loader-patches/security-dependencies.patch"
       - "SECURITY_BASELINE.md"
   pull_request:
   workflow_dispatch:
@@ -51,6 +52,7 @@ jobs:
           git -C lspatch checkout --detach 4d573639e4192c33afb3f1b76b16fc248dbeb830
           git -C lspatch config user.name "MOCHI reproducible build"
           git -C lspatch config user.email "mochi-ci@users.noreply.github.com"
+          git -C lspatch apply ../loader-patches/security-dependencies.patch
 
           # Android 17 ART jfieldID fix: this commit changes only the Vector core gitlink.
           git -C lspatch fetch --no-tags https://github.com/hyowonbernabe/LSPatch.git ba20bceec4116aba06067cfdb626abc7858667e7
@@ -85,14 +87,29 @@ jobs:
             fi
           done < <(grep -v '^#' LOADER_SOURCES.lock)
 
-      - name: Report CLI dependency graph
+      - name: Report and enforce patched CLI dependency versions
         working-directory: lspatch
+        shell: bash
         run: |
-          ./gradlew --no-daemon :jar:dependencies --configuration runtimeClasspath
-          ./gradlew --no-daemon :patch:dependencies --configuration runtimeClasspath
-          ./gradlew --no-daemon :apkzlib:dependencies --configuration runtimeClasspath
-          ./gradlew --no-daemon :patch-loader:dependencies --configuration releaseRuntimeClasspath
-          ./gradlew --no-daemon :meta-loader:dependencies --configuration releaseRuntimeClasspath
+          set -euo pipefail
+          {
+            ./gradlew --no-daemon :jar:dependencies --configuration runtimeClasspath
+            ./gradlew --no-daemon :patch:dependencies --configuration runtimeClasspath
+            ./gradlew --no-daemon :apkzlib:dependencies --configuration runtimeClasspath
+            ./gradlew --no-daemon :patch-loader:dependencies --configuration releaseRuntimeClasspath
+            ./gradlew --no-daemon :meta-loader:dependencies --configuration releaseRuntimeClasspath
+          } | tee /tmp/mochi-lspatch-dependencies.txt
+
+          grep -F "org.bouncycastle:bcpkix-jdk18on:1.87" /tmp/mochi-lspatch-dependencies.txt
+          grep -F "org.bouncycastle:bcprov-jdk18on:1.87" /tmp/mochi-lspatch-dependencies.txt
+          grep -F "com.google.guava:guava:33.7.2-jre" /tmp/mochi-lspatch-dependencies.txt
+          grep -F "commons-io:commons-io:2.22.0" /tmp/mochi-lspatch-dependencies.txt
+          grep -F "com.google.code.gson:gson:2.15.0" /tmp/mochi-lspatch-dependencies.txt
+
+          if grep -E "bcpkix-jdk15on:1.70|bcprov-jdk15on:1.70|guava:32.0.1-jre|commons-io:commons-io:2.20.0|gson:2.13.1" /tmp/mochi-lspatch-dependencies.txt; then
+            echo "SECURITY FAILURE: a superseded loader dependency is still resolved."
+            exit 1
+          fi
 
       - name: Build manager-free integrated patcher
         working-directory: lspatch
