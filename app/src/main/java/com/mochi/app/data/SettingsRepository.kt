@@ -2,6 +2,7 @@ package com.mochi.app.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -17,7 +18,10 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
-private val Context.mochiPreferences by preferencesDataStore(name = "mochi_settings")
+private val Context.mochiPreferences by preferencesDataStore(
+    name = "mochi_settings",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 interface SettingsRepository {
     fun observeSettings(): Flow<MochiSettings>
@@ -43,7 +47,7 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
     override suspend fun saveAppSettings(app: TargetApp, settings: AppGlassSettings) {
         val safe = settings.toGlassConfig()
         store.edit { preferences ->
-            preferences[booleanPreferencesKey(app.key("enabled"))] = settings.enabled
+            preferences[booleanPreferencesKey(app.key("enabled"))] = settings.enabled && app.supportedInThisBuild
             preferences[floatPreferencesKey(app.key("transparency"))] = safe.transparency
             preferences[floatPreferencesKey(app.key("blur"))] = safe.blurDp
             preferences[floatPreferencesKey(app.key("saturation"))] = safe.saturation
@@ -63,7 +67,7 @@ class DataStoreSettingsRepository(context: Context) : SettingsRepository {
     private fun Preferences.readAppSettings(app: TargetApp): AppGlassSettings {
         val defaults = AppGlassSettings.defaultsFor(app)
         return AppGlassSettings(
-            enabled = this[booleanPreferencesKey(app.key("enabled"))] ?: defaults.enabled,
+            enabled = app.supportedInThisBuild && (this[booleanPreferencesKey(app.key("enabled"))] ?: defaults.enabled),
             transparency = this[floatPreferencesKey(app.key("transparency"))] ?: defaults.transparency,
             blurDp = this[floatPreferencesKey(app.key("blur"))] ?: defaults.blurDp,
             saturation = this[floatPreferencesKey(app.key("saturation"))] ?: defaults.saturation,
