@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - ".github/workflows/build-lspatch-cli.yml"
+      - "LOADER_SOURCES.lock"
       - "SECURITY_BASELINE.md"
   pull_request:
   workflow_dispatch:
@@ -33,7 +34,8 @@ jobs:
 
       - name: Install pinned Android build tools
         run: |
-          sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;29.0.13113456" "cmake;3.31.6"
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0" \
+            "ndk;29.0.13113456" "ndk;29.0.14206865" "cmake;3.31.6"
           test -d "${ANDROID_HOME}/platforms/android-37.0"
           if [ ! -e "${ANDROID_HOME}/platforms/android-37" ]; then
             ln -s android-37.0 "${ANDROID_HOME}/platforms/android-37"
@@ -41,18 +43,20 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Fetch pinned LSPatch source
+      - name: Fetch and verify pinned LSPatch and Vector sources
         shell: bash
         run: |
           set -euo pipefail
           git clone https://github.com/JingMatrix/LSPatch.git lspatch
           git -C lspatch checkout --detach 4d573639e4192c33afb3f1b76b16fc248dbeb830
+          git -C lspatch config user.name "MOCHI reproducible build"
+          git -C lspatch config user.email "mochi-ci@users.noreply.github.com"
 
-          # Android 17 ART jfieldID fix. This PR changes only the Vector core submodule pointer.
+          # Android 17 ART jfieldID fix: this commit changes only the Vector core gitlink.
           git -C lspatch fetch --no-tags https://github.com/hyowonbernabe/LSPatch.git ba20bceec4116aba06067cfdb626abc7858667e7
           git -C lspatch cherry-pick FETCH_HEAD
 
-          # 16 KiB APK entry alignment fix. This PR changes only the two alignment rules.
+          # 16 KiB APK entry alignment fix: this commit changes only alignment constants.
           git -C lspatch fetch --no-tags https://github.com/2B-4G10/LSPatch.git bfe019ecdbc27be999a9c6c03850300e9bdd8df2
           git -C lspatch cherry-pick FETCH_HEAD
 
@@ -60,9 +64,27 @@ jobs:
           ACTUAL_CORE="$(git -C lspatch ls-tree HEAD core | awk '{print $3}')"
           test "$ACTUAL_CORE" = "$EXPECTED_CORE"
 
-          git -C lspatch submodule sync --recursive
-          git -C lspatch submodule update --init --recursive
-          test "$(git -C lspatch/core rev-parse HEAD)" = "$EXPECTED_CORE"
+          # Fetch only submodules used by the manager-free CLI path. The LSPlt, daemon,
+          # Zygisk and manager-only trees are deliberately not initialized.
+          git -C lspatch submodule update --init core
+          git -C lspatch/core submodule update --init \
+            external/apache/commons-lang \
+            external/axml/manifest-editor \
+            external/dobby \
+            external/fmt \
+            external/lsplant \
+            external/xz-embedded \
+            services/libxposed \
+            xposed/libxposed
+
+          while read -r path expected; do
+            [[ -z "${path:-}" || "$path" == \\#* ]] && continue
+            actual="$(git -C "lspatch/core/$path" rev-parse HEAD)"
+            if [[ "$actual" != "$expected" ]]; then
+              echo "Submodule pin mismatch: $path expected $expected, got $actual"
+              exit 1
+            fi
+          done < LOADER_SOURCES.lock
 
       - name: Report CLI dependency graph
         working-directory: lspatch
@@ -89,7 +111,6 @@ jobs:
           jar tf "${jars[0]}" | grep -Fx "assets/lspatch/metaloader.dex"
           jar tf "${jars[0]}" | grep -Fx "assets/lspatch/loader.dex"
           jar tf "${jars[0]}" | grep -Fx "assets/lspatch/so/arm64-v8a/liblspatch.so"
-          # This workflow intentionally builds only :jar:buildRelease; manager.apk is not built.
           test ! -d out/release/manager
 
       - name: Upload manager-free LSPatch CLI
