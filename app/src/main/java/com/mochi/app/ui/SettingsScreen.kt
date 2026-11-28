@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -98,6 +101,7 @@ fun SettingsScreen(repository: SettingsRepository) {
         Column(
             modifier = Modifier.fillMaxSize()
                 .background(MochiPalette.background)
+                .safeDrawingPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -289,15 +293,26 @@ private fun SettingAdjuster(title: String, value: Float, range: ClosedFloatingPo
 
 @Composable
 private fun AdjustButton(label: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)).background(if (enabled) MochiPalette.raised else MochiPalette.surface).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(if (enabled) MochiPalette.raised else MochiPalette.surface).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
         Label(label, 20, if (enabled) MochiPalette.accent else MochiPalette.muted, FontWeight.Medium)
     }
 }
 
 @Composable
 private fun Toggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Box(Modifier.width(54.dp).height(32.dp).clip(CircleShape).background(if (checked) MochiPalette.accentDeep else MochiPalette.border).clickable { onCheckedChange(!checked) }.padding(4.dp), contentAlignment = if (checked) Alignment.CenterStart else Alignment.CenterEnd) {
-        Box(Modifier.size(24.dp).clip(CircleShape).background(if (checked) Color.White else MochiPalette.secondary))
+    Box(
+        Modifier.width(54.dp).height(48.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.fillMaxWidth().height(32.dp).clip(CircleShape)
+                .background(if (checked) MochiPalette.accentDeep else MochiPalette.border)
+                .padding(4.dp),
+            contentAlignment = if (checked) Alignment.CenterStart else Alignment.CenterEnd,
+        ) {
+            Box(Modifier.size(24.dp).clip(CircleShape).background(if (checked) Color.White else MochiPalette.secondary))
+        }
     }
 }
 
