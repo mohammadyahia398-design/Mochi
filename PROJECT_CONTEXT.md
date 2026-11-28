@@ -635,3 +635,46 @@ Wait for the Batch 3 GitHub Actions run to finish green. If it fails, inspect an
 - Batch 3 settings are persisted in MOCHI but are not yet delivered into the Instagram process. That integration remains Batch 4 and must not be described as working.
 - Instagram runtime behavior, Xposed framework compatibility, and HONOR device compatibility remain unverified.
 - Do not mark this audit complete until the newest Actions run builds all modules, passes all unit tests, and uploads both the APK and engine AAR.
+
+
+---
+
+## 17. Batch 4 — Runtime / Configuration Bridge (2026-11-28)
+
+**Implementation status:** source implemented in PR #2; the current code passed GitHub Actions on commit `6f0f4bb979b08340d2f013906527938726db05d5`. The final merge and main-branch verification must still be recorded after merge. No live-device test has been performed.
+
+### Architecture
+- Added a read-only Android `ContentProvider` in the MOCHI app, hosted in the MOCHI process.
+- The provider observes the existing Preferences DataStore flow on `Dispatchers.IO` and keeps the latest Instagram settings in an `AtomicReference`. Binder reads therefore do not wait for disk I/O.
+- Added a versioned IPC contract in `:instagram-adapter` at authority `com.mochi.app.runtime`, method `read_instagram_settings`, schema version `1`.
+- The provider transfers only the Instagram enabled flag and sanitized visual `GlassConfig` fields. No credentials, arbitrary commands, or write API are exposed.
+- The provider checks Android's verified `getCallingPackage()` value and the calling UID's package list. Only the dedicated `com.instagram.android` UID is accepted; all other callers, shared UIDs, missing providers, invalid schemas, and IPC errors fail closed.
+- The manifest declares the provider as exported because Instagram is a separate app, and declares Instagram package visibility for the UID check. The provider itself performs the authorization check; the framework's `call()` entry point does not provide per-method permission enforcement.
+- Instagram registers a `ContentObserver` for the settings URI. DataStore changes notify the observer, which reloads the latest snapshot and updates or removes the live overlay without requiring an app restart.
+- The adapter installs only when the provider reports an available, enabled configuration. Disabling the setting removes the overlay and restores the original Instagram bar background. New settings update both glass surfaces in place.
+- All incoming values are sanitized again through `GlassConfig.sanitized()` before reaching the renderer.
+- The adapter remains restricted to Instagram's main process and phone bottom navigation. Other apps and tablet side-rail navigation remain unsupported.
+
+### Tests and dependencies
+- Added app unit tests for the exact verified caller and dedicated UID policy, including null, empty, spoofed, and shared-UID cases.
+- Added adapter unit tests for fail-closed provider state and the enabled/available activation gate.
+- Existing engine tests continue to validate configuration bounds and sanitization.
+- No new third-party runtime dependency was added; the bridge uses Android framework IPC, existing DataStore, and the existing engine API.
+
+### Verified CI for the implementation
+- Commit: `6f0f4bb979b08340d2f013906527938726db05d5`
+- Push run: https://github.com/mohammadyahia398-design/Mochi/actions/runs/46192551233
+- Pull request run: https://github.com/mohammadyahia398-design/Mochi/actions/runs/46192556036
+- Result: **success** for Gradle configuration, all unit tests, all module builds, APK assembly, and artifact upload.
+- Artifact: `mochi-debug-build` (debug APK and engine AAR).
+
+### Confirmed intermediate failures and fixes
+- Commit `4dc1c1c6` failed because a closing brace was missing in `InstagramAdapter.kt`; the adapter object boundary was corrected in the following commit.
+- A later intermediate commit failed because the caller-policy function signature had been changed before its provider call site was updated. The provider was updated to pass both Android's verified calling package and the UID package list.
+- These failures were from intermediate commits, not the verified final implementation commit above.
+
+### Remaining validation boundaries
+- CI verifies compilation and JVM tests, not the actual cross-process ContentProvider call from Instagram.
+- Xposed/LSPosed installation, framework version, Android 17 / MagicOS 11 compatibility, Instagram resource identifiers, live rendering, and behavior on the HONOR X9d remain unverified.
+- Do not advise bootloader unlocking or rooting based only on this build. Validate the supported runtime and device path before asking the owner to make system-level changes.
+- If the provider is missing, inaccessible, or cannot authenticate the caller, the adapter intentionally does nothing.
