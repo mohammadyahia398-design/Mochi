@@ -1,7 +1,7 @@
 # MOCHI — Project Context
 **Document:** `PROJECT_CONTEXT.md`  
-**Project status:** Batch 1 (Liquid Glass Engine) written; GitHub Actions build NOT yet run — see section 14  
-**Last updated:** 2026-11-28 (Batch 1 update)
+**Project status:** Batch 1 verified green by GitHub Actions; Batch 2 (Instagram adapter) source integrated; Batch 2 build pending.  
+**Last updated:** 2026-11-28 (Batch 2 implementation)
 
 ---
 
@@ -522,3 +522,35 @@ Known simplification: the drawable ignores `setAlpha`/`setColorFilter` (same as 
 1. Open the Actions tab and inspect the Build run triggered by the workflow update.
 2. If it fails, use the failing step's log and fix the actual reported error.
 3. Do not start Batch 2 until Batch 1 has a green Actions build and the runtime compatibility question is separately addressed.
+
+
+---
+
+## 15. Batch 2 — Instagram Adapter (implementation added; CI pending)
+
+**Reference inspection**
+- InstaGlass: https://github.com/maciasdav/InstaGlass — current repository license verified as MIT.
+- Its README states that its implementation requires Android 13+, Root, and LSPosed or Vector. Its source resolves Instagram navigation resources by name, rather than relying on numeric resource IDs.
+- The relevant Instagram resource names inspected were `tab_bar`, `feed_tab`, `clips_tab`, `direct_tab`, `search_tab`, and `profile_tab`.
+- LiquidTab: https://github.com/big-dictator/LiquidTab — current repository license verified as GPL-3.0. No LiquidTab source has been copied into MOCHI.
+
+**Implemented in this batch**
+- Added `:instagram-adapter`, a separate Android library module depending on the shared `:engine`.
+- Added an Xposed entry point restricted to the exact `com.instagram.android` main process.
+- Added lifecycle hooks for Activity resume/destroy, resource-name-based tab-bar discovery, idempotent installation, weak-reference window watching, and cleanup on detach/destroy.
+- Added a glass capsule and selected-tab glass pill using the existing `GlassView` / `GlassConfig` engine API.
+- Added a backdrop source that records the content behind the tab bar while excluding the tab bar itself from the capture.
+- Preserved Instagram's original tab controls and touch handling; the overlay is non-clickable and inserted below the original tab children.
+- Added safe failure handling: missing or changed Instagram views are ignored rather than guessed or modified.
+- Added unit tests for process filtering, tab selection fallback, and the known resource-name order.
+- Added a minimal `:app` module to package the Xposed module metadata and entry-point asset. The user-facing settings and control panel remain Batch 3.
+- Updated GitHub Actions to test the adapter, build the application APK, and upload the APK plus engine AAR.
+
+**Known limitations / not yet verified**
+- Batch 2 is source-integrated only until its GitHub Actions run completes successfully.
+- The current adapter overlays Instagram's existing phone bottom bar. It does not yet float the bar over the feed or rewrite Instagram's content margins; those invasive layout changes are intentionally deferred until the basic adapter is validated.
+- Tablet/side-rail navigation is not implemented in this batch.
+- Instagram's UI changes across releases. The adapter requires at least four recognized tab views and safely does nothing if they are missing.
+- The module requires a compatible Xposed runtime and typically Root. The InstaGlass README lists LSPosed or Vector; this does **not** establish compatibility with the owner's HONOR X9d / Android 17 / MagicOS environment.
+- No device installation or live Instagram test has been performed. Do not unlock the bootloader, root, or install a framework based only on this source build.
+- Batch 3 (Settings & Controls) must not begin until the owner reviews the Batch 2 report and explicitly approves it.

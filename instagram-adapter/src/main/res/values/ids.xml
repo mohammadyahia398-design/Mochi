@@ -1,0 +1,4 @@
+<resources>
+    <item name="mochi_instagram_installation" type="id" />
+    <item name="mochi_instagram_watcher" type="id" />
+</resources>

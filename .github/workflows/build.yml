@@ -1,13 +1,11 @@
 name: Build
 
 on:
-  # Direct source changes run CI normally. Root ZIP uploads are handled by Apply patch.
   push:
     paths-ignore:
       - "*.zip"
   pull_request:
   workflow_dispatch:
-  # GITHUB_TOKEN pushes do not start another push workflow. Use workflow_run instead.
   workflow_run:
     workflows: ["Apply patch"]
     types:
@@ -24,7 +22,7 @@ jobs:
   build:
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
 
@@ -37,13 +35,22 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Run unit tests and build the engine
-        run: gradle --no-daemon :engine:testDebugUnitTest :engine:assembleDebug --stacktrace
+      - name: Run all unit tests and build MOCHI modules
+        run: >
+          gradle --no-daemon
+          :engine:testDebugUnitTest
+          :engine:assembleDebug
+          :instagram-adapter:testDebugUnitTest
+          :instagram-adapter:assembleDebug
+          :app:assembleDebug
+          --stacktrace
 
-      - name: Upload engine AAR
+      - name: Upload debug APK and engine AAR
         uses: actions/upload-artifact@v6
         with:
-          name: mochi-engine-debug
-          path: engine/build/outputs/aar/*.aar
+          name: mochi-batch2-debug
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            engine/build/outputs/aar/*.aar
           if-no-files-found: error
           retention-days: 7
