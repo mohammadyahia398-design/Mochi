@@ -629,6 +629,7 @@ Wait for the Batch 3 GitHub Actions run to finish green. If it fails, inspect an
 - `ca2933f` — rename build artifact
 - `2ea86fe` — recover corrupted settings and guard unsupported targets
 - `3c0b86a` — preserve coroutine cancellation during saves
+- `cf11cfa` — reset interaction state and disable input on GlassView release
 
 ### Remaining boundaries
 - Batch 3 settings are persisted in MOCHI but are not yet delivered into the Instagram process. That integration remains Batch 4 and must not be described as working.
