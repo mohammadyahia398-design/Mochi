@@ -487,3 +487,38 @@ Known simplification: the drawable ignores `setAlpha`/`setColorFilter` (same as 
 2. Then, in Batch 2: create the Instagram adapter as a separate module/package that depends on `:engine` and implements `GlassBackdropSource` (draw the Instagram views that lie behind the bar into the given canvas, as `CapsuleGlassDrawable.record()` does in InstaGlass).
 3. Before writing it, re-read InstaGlass `HookEntry.kt`, `TabBarGlass.kt`, `LayoutGuard.kt`, `ScrollWatcher.kt`, `VideoBlur.kt`, and settle the runtime question (section 4) with evidence; no Root or framework step without explicit approval.
 4. Public engine entry points for adapters: `GlassConfig`, `GlassBackdropSource`, `GlassSurfaceDrawable`, `GlassView`, `GlassPressEffect`, `GlassTier`.
+
+
+---
+
+## 15. Live repository review — 2026-11-28
+
+### Current repository state
+- The Batch 1 engine source, its five JVM test files, Gradle project files, license texts, NOTICE, and PROJECT_CONTEXT.md are present in the live `main` branch.
+- The project currently contains the Android library module `:engine`; it does not yet contain the MOCHI Android application module, settings UI, Instagram adapter, or runtime/hooking bridge.
+- The earlier statement in section 3 describing the repository as containing only the initial `.gitignore` is historical and no longer describes the current repository.
+
+### Workflow correction
+- Workflow files are located at `.github/workflows/apply-patch.yml` and `.github/workflows/build.yml`.
+- `Apply patch` accepts root-level ZIP uploads, safely rejects path traversal, skips workflow files, extracts the remaining files, removes processed ZIP archives, and commits the extracted changes.
+- GitHub Actions pushes made with the repository's `GITHUB_TOKEN` do not normally trigger a second `push` workflow. Therefore `Build` now also listens for completion of the `Apply patch` workflow using `workflow_run`, and runs only when the patch workflow completed successfully.
+- `Build` runs `:engine:testDebugUnitTest` and `:engine:assembleDebug`, then uploads the generated engine AAR as the `mochi-engine-debug` artifact.
+- Direct source pushes, pull requests, and manual dispatches also trigger `Build`.
+- Workflow source changes have been committed to `main`. A successful GitHub Actions run is still required before the build can be marked green/verified.
+
+### Verified build configuration
+- Root Gradle plugin versions: Android Gradle Plugin 8.10.1 and Kotlin Android plugin 2.4.0.
+- Gradle installed by CI: 8.11.1.
+- CI JDK: 21.
+- Engine module: compileSdk 36, minSdk 33, JVM target 17.
+- Engine runtime dependencies: none. Unit tests use JUnit 4.13.2.
+
+### Current verification status
+- Source files and build configuration were retrieved from the live repository.
+- No successful GitHub Actions result has been confirmed in this review. Do not call the project build-successful until the Build workflow shows a green check.
+- Device rendering and app-injection remain untested. The current repository is an engine library, not yet a complete installable MOCHI application.
+
+### Next action
+1. Open the Actions tab and inspect the Build run triggered by the workflow update.
+2. If it fails, use the failing step's log and fix the actual reported error.
+3. Do not start Batch 2 until Batch 1 has a green Actions build and the runtime compatibility question is separately addressed.
