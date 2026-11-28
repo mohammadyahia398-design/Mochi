@@ -678,3 +678,12 @@ Wait for the Batch 3 GitHub Actions run to finish green. If it fails, inspect an
 - Xposed/LSPosed installation, framework version, Android 17 / MagicOS 11 compatibility, Instagram resource identifiers, live rendering, and behavior on the HONOR X9d remain unverified.
 - Do not advise bootloader unlocking or rooting based only on this build. Validate the supported runtime and device path before asking the owner to make system-level changes.
 - If the provider is missing, inaccessible, or cannot authenticate the caller, the adapter intentionally does nothing.
+
+
+### Final main-branch verification — 2026-11-28
+- Batch 4 PR #2 was merged into `main` using squash merge.
+- Main commit: `533cb2cccec5c9c8960881a609cf45fd533825ee`.
+- Main GitHub Actions run: https://github.com/mohammadyahia398-design/Mochi/actions/runs/46192817967
+- Result: **success**. Gradle configuration, all engine/adapter/app unit tests, all module builds, APK assembly, and artifact upload completed successfully.
+- Artifact: `mochi-debug-build`, approximately 12.5 MB, containing the debug APK and engine AAR.
+- This verifies the merged source on `main`; it does not replace the required device test of the provider IPC, Xposed runtime, Instagram UI, or HONOR compatibility.
