@@ -87,6 +87,10 @@ class GlassView @JvmOverloads constructor(
         if (observer.isAlive) observer.removeOnPreDrawListener(preDrawListener)
         pressEffect.dispose()
         surface.release()
+        scaleX = 1f
+        scaleY = 1f
+        isClickable = false
+        isFocusable = false
         background = null
     }
 
