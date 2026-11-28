@@ -22,6 +22,31 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage
 import java.lang.ref.WeakReference
 import kotlin.math.roundToInt
 
+/** The pill only changes when its selected tab or measured position changes. */
+internal data class PillTargetUpdate(val x: Float, val y: Float, val animate: Boolean)
+
+/**
+ * Tracks the selected pill target so a pre-draw callback does not cancel an animation
+ * on the very next frame by repeatedly assigning the same coordinates.
+ */
+internal class PillTargetTracker {
+    private var selectedIndex = -1
+    private var targetX = Float.NaN
+    private var targetY = Float.NaN
+
+    fun update(index: Int, x: Float, y: Float): PillTargetUpdate? {
+        val selectionChanged = index != selectedIndex
+        val positionChanged = x != targetX || y != targetY
+        if (!selectionChanged && !positionChanged) return null
+
+        val animate = selectionChanged && selectedIndex >= 0
+        selectedIndex = index
+        targetX = x
+        targetY = y
+        return PillTargetUpdate(x, y, animate)
+    }
+}
+
 /** Instagram identifiers are resolved by resource name, never by unstable numeric IDs. */
 internal object InstagramTarget {
     const val PACKAGE_NAME = "com.instagram.android"
@@ -131,7 +156,7 @@ private object InstagramTabBarAdapter {
             safeUpdatePill()
             true
         }
-        private var lastSelectedIndex = -1
+        private val pillTargetTracker = PillTargetTracker()
         private var disposed = false
 
         init {
@@ -180,19 +205,18 @@ private object InstagramTabBarAdapter {
                     pill.layoutParams = params
                 }
 
-                val changed = index != lastSelectedIndex
-                if (changed && lastSelectedIndex >= 0) {
+                val target = pillTargetTracker.update(index, x, y) ?: return
+                if (target.animate) {
                     pill.animate().cancel()
-                    pill.animate().x(x).y(y)
+                    pill.animate().x(target.x).y(target.y)
                         .setDuration(PILL_ANIMATION_MS)
                         .setInterpolator(OvershootInterpolator(0.55f))
                         .start()
                 } else {
                     pill.animate().cancel()
-                    pill.x = x
-                    pill.y = y
+                    pill.x = target.x
+                    pill.y = target.y
                 }
-                lastSelectedIndex = index
             } catch (t: Throwable) {
                 android.util.Log.w("MOCHI-Instagram", "Selected-tab update skipped safely", t)
             }
