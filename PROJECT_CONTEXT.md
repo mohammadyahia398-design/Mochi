@@ -1,0 +1,489 @@
+# MOCHI — Project Context
+**Document:** `PROJECT_CONTEXT.md`  
+**Project status:** Batch 1 (Liquid Glass Engine) written; GitHub Actions build NOT yet run — see section 14  
+**Last updated:** 2026-11-28 (Batch 1 update)
+
+---
+
+## 1. Project Overview
+
+**MOCHI** is a personal Android customization application intended to apply a **Liquid Glass-style navigation bar** to supported third-party Android applications.
+
+The application is for the owner's personal use, not a public product at this stage.
+
+The intended experience includes:
+- A shared Liquid Glass rendering engine.
+- App-specific adapters that identify and customize navigation bars inside supported apps.
+- A central MOCHI control panel.
+- Independent enable/disable and appearance settings for each supported app.
+- An architecture that can support additional app adapters without rewriting the shared rendering engine.
+
+### Product description
+
+> MOCHI is a personal Android customization app that brings Liquid Glass effects to navigation bars in other apps, featuring a shared rendering engine, per-app customization controls, and an extensible architecture for supporting multiple applications.
+
+---
+
+## 2. Owner's Development Environment and Constraints
+
+The project owner:
+- Works entirely from an Android phone.
+- Does not have a PC or Android Studio.
+- Uses GitHub's web interface and GitHub Actions as the trusted build workflow.
+- May use Claude Web to inspect and modify the repository.
+- Is a beginner and needs technical explanations in clear, simple language.
+
+### Required workflow
+1. Inspect the real GitHub repository before changing anything.
+2. Work in small, clearly defined batches.
+3. Provide a short report after each batch.
+4. Wait for the owner's explicit approval before starting the next batch.
+5. Provide complete file contents and exact repository paths when files need to be added or replaced.
+6. A build is considered successful only when GitHub Actions finishes successfully and displays a green checkmark.
+7. Never claim that a build, test, or integration succeeded without evidence.
+
+Do not assume the owner can run local Gradle commands, use a terminal, or open Android Studio.
+
+---
+
+## 3. GitHub Repositories and Reference Sources
+
+### Main project repository
+
+- **Repository:** `mohammadyahia398-design/Mochi`
+- **URL:** https://github.com/mohammadyahia398-design/Mochi
+- **Purpose:** The Android application being developed.
+
+**Verified state (2026-11-28, before Batch 1 files were added):** the live repository contained one commit (`Initial commit`) with only a `.gitignore`. No Gradle files, no source, no workflow, no `PROJECT_CONTEXT.md`. Batch 1 adds the files listed in section 14. Recheck the live repository at the start of every new conversation.
+
+### Primary code reference: InstaGlass
+
+- **Repository:** `maciasdav/InstaGlass`
+- **URL:** https://github.com/maciasdav/InstaGlass
+- **Purpose:** Primary reference and potential source for the Instagram-specific Liquid Glass implementation.
+- **License previously identified:** MIT. Verify the current repository license and preserve all required notices and attribution when reusing code.
+
+InstaGlass is Instagram-specific. Do not blindly copy its entire project or assume its implementation can be used unchanged in MOCHI. Inspect its actual source, imports, dependencies, Gradle configuration, manifest, framework entry points, and runtime assumptions first.
+
+### Other previously identified reference repositories
+
+These are candidates for investigation, not automatically approved dependencies:
+
+1. **LiquidTab**  
+   https://github.com/big-dictator/LiquidTab  
+   Potential reference for shared architecture, Liquid Glass rendering, and app-adapter organization. Its previously observed license was GPL-3.0; verify before reuse. Review the implications of GPL-3.0 before incorporating code into MOCHI.
+
+2. **WaThemer**  
+   https://github.com/ayane-04/wathemer  
+   Potential WhatsApp-specific reference. Its previously observed license was GPL-3.0; verify before reuse and assess license implications.
+
+3. **Liquid-Bottom**  
+   https://github.com/tqmane/Liquid-Bottom  
+   Previously inspected as a visual/documentation reference. No reusable Android Kotlin implementation was identified at that time. Recheck before relying on it.
+
+4. **LSPosed**  
+   https://github.com/LSPosed/LSPosed  
+   Potential hooking framework reference. Previously inspected release information indicated support through Android 14, not confirmed Android 17 support. Do not recommend installation on the owner's device without current, reliable compatibility evidence.
+
+5. **Vector Framework**  
+   https://github.com/chouex/LSPosed  
+   Potential alternative hooking framework reference. Compatibility with the owner's device and Android version has not been established.
+
+6. **Magisk**  
+   https://github.com/topjohnwu/Magisk  
+   Root-management reference. Root is not a confirmed project prerequisite until the implementation approach and device compatibility have been investigated.
+
+Do not add any of these repositories as dependencies merely because they appear in this document. Verify source, license, maintenance status, API compatibility, and necessity first.
+
+---
+
+## 4. Target Device and Compatibility Risk
+
+The owner has reported using an **HONOR X9d** and an Android 17 / MagicOS 11 environment. Verify the exact device software version before making device-specific claims.
+
+The intended feature modifies the navigation bar inside other applications. This is not equivalent to drawing a normal navigation bar inside MOCHI itself.
+
+A solution may require an app-injection or hooking mechanism, such as an Xposed-compatible framework, and may require Root. This introduces major risks:
+
+- The required framework may not support the device's Android version.
+- Bootloader unlocking and Root may be unavailable, restricted, or risky.
+- Bootloader unlocking may wipe device data.
+- Root or hooking may affect banking apps, security checks, OTA updates, and device stability.
+- A module that works on one Android version or device may fail on another.
+
+**Critical rule:** Do not assume that LSPosed, Vector, Magisk, or any other framework is compatible with HONOR X9d / Android 17 / MagicOS 11. Do not instruct the owner to unlock the bootloader, root the phone, or install a system-level module until compatibility and risks have been researched and clearly explained.
+
+First establish whether a technically viable and acceptably safe runtime approach exists.
+
+---
+
+## 5. Target Applications and Expansion
+
+### Initial priority
+- Instagram — first adapter, based primarily on the InstaGlass reference.
+
+### Potential future adapters
+- WhatsApp
+- YouTube
+- TikTok (global version)
+- Douyin (Chinese version), as an experimental later target
+
+Do not promise that every app can be supported. Each app may use different UI structures, navigation components, rendering methods, and update cycles.
+
+TikTok and Douyin are separate applications with different package identities and service ecosystems. Treat them as separate adapters if support is pursued.
+
+The architecture should make future adapters possible, but do not implement unverified adapters or claim compatibility before testing.
+
+---
+
+## 6. Planned Architecture
+
+The intended design should separate these responsibilities:
+
+### A. MOCHI Android application
+Responsible for:
+- Main user interface.
+- Settings and app-specific controls.
+- Saving user preferences.
+- Previewing appearance where technically possible.
+- Showing runtime and adapter status.
+
+### B. Shared Liquid Glass Engine
+Responsible for reusable rendering and visual behavior, such as:
+- Glass surface rendering.
+- Blur and transparency.
+- Highlight, edge, shadow, and depth effects.
+- Shape, corner radius, and sizing.
+- Animation and interaction effects.
+
+Only implement effects that are technically supported by the chosen runtime and target Android environment. Do not claim physically accurate refraction or background blur if the implementation cannot provide it.
+
+### C. Hooking / Runtime Bridge
+Responsible for:
+- Connecting MOCHI configuration to code running in supported target apps.
+- Registering and initializing adapters.
+- Passing configuration safely.
+- Handling target app lifecycle and UI changes.
+- Avoiding crashes and conflicts.
+
+The exact framework and inter-process/configuration mechanism are **not yet selected or verified**.
+
+### D. App Adapters
+Each adapter is responsible for:
+- Identifying the relevant navigation UI in its target app.
+- Applying the shared glass engine to the correct UI elements.
+- Handling layout changes, gestures, and lifecycle behavior.
+- Failing safely if the target app's UI changes or the expected element is absent.
+
+Keep Instagram-specific logic separate from the shared rendering engine.
+
+---
+
+## 7. Four-Batch Implementation Plan
+
+Implementation must be divided into the following four batches. Complete only one batch at a time and wait for the owner's explicit approval before moving on.
+
+### Batch 1 — Liquid Glass Engine
+Scope:
+- Inspect reusable rendering code from InstaGlass and other approved references.
+- Design the shared rendering module.
+- Implement required glass drawing and visual effects.
+- Separate rendering logic from Instagram-specific behavior.
+- Identify and document required dependencies.
+
+Expected outcome:
+A reusable Liquid Glass engine, subject to the verified runtime and Android compatibility.
+
+### Batch 2 — Instagram Adapter
+Scope:
+- Inspect InstaGlass source files and framework entry points in detail.
+- Adapt only the necessary Instagram-specific logic.
+- Detect the relevant Instagram navigation bar.
+- Apply the shared Liquid Glass engine.
+- Handle interaction, animation, layout changes, and lifecycle behavior.
+- Add safe failure handling.
+
+Expected outcome:
+An Instagram adapter integrated with the shared engine, only if a compatible runtime approach is established.
+
+### Batch 3 — Settings & Controls
+Scope:
+- Build the MOCHI control panel.
+- Add independent enable/disable settings for each app.
+- Add appearance controls such as transparency, blur, color, size, and corner radius, where supported.
+- Save settings persistently.
+- Add a preview where technically feasible.
+- Keep settings independent per target app.
+
+Expected outcome:
+A functional settings and configuration interface connected to the shared configuration model.
+
+### Batch 4 — Runtime & Integration
+Scope:
+- Integrate the engine, runtime bridge, adapter registration, and settings.
+- Configure required manifests, Gradle files, resources, and dependencies.
+- Implement initialization and configuration delivery.
+- Add diagnostics and error handling.
+- Verify the complete build through GitHub Actions.
+- Document how future adapters should be added.
+
+Expected outcome:
+An integrated project that builds successfully and has a documented, verified runtime path. Do not claim that target-app injection works unless it has actually been tested.
+
+---
+
+## 8. Source Inspection Requirements
+
+Before implementation, inspect the actual repositories and establish a source-based inventory.
+
+For InstaGlass, inspect at minimum:
+- Root and app-level Gradle files.
+- Android Manifest.
+- Xposed or other framework entry-point declarations.
+- Main hook entry point.
+- Navigation bar detection and modification logic.
+- Glass rendering and drawable classes.
+- Shader code.
+- Animation and interaction code.
+- Settings and preference storage.
+- Resources and assets.
+- All imports and external dependencies.
+- License and notice files.
+- Build workflows and supported SDK versions.
+
+Previously observed InstaGlass source filenames included examples such as:
+- `HookEntry.kt`
+- `TabBarGlass.kt`
+- `GlassParams.kt`
+- `ModulePrefs.kt`
+- `Settings.kt`
+- `Config.kt`
+- `CapsuleGlassDrawable.kt`
+- `GlassPillDrawable.kt`
+- `GlassRim.kt`
+- `Shaders.kt`
+- `BarPressEffect.kt`
+- `PillApi.kt`
+- `PillDragView.kt`
+- `PillFollower.kt`
+- `PillMotion.kt`
+- `RailGlass.kt`
+- `RenderThreadAnim.kt`
+- `OffThreadPill.kt`
+- `LayoutGuard.kt`
+- `ScrollWatcher.kt`
+- `VideoBlur.kt`
+- `ViewDumper.kt`
+- `GlassLog.kt`
+
+This is a preliminary list, not a verified complete inventory. Re-read the current repository and confirm exact paths, names, responsibilities, and dependencies. Do not create files based only on this list.
+
+Before implementation, report:
+1. Actual MOCHI repository structure and status.
+2. Actual reference repository structure.
+3. Which files are reusable, adaptable, unnecessary, or incompatible.
+4. All required dependencies and their licenses.
+5. The proposed MOCHI package/module structure.
+6. The runtime and device compatibility risks.
+7. The actual file list proposed for each batch.
+
+Previously discussed estimates suggested approximately 34 files and 2,500–6,500 lines, but these were rough planning estimates only. Do not treat them as requirements or targets. Produce a new estimate after source inspection.
+
+---
+
+## 9. Licensing and Attribution
+
+Before copying or adapting any source:
+- Verify the repository's current license.
+- Identify which files or portions of code will be reused.
+- Preserve copyright notices, license files, and required attribution.
+- Review GPL-3.0 obligations before combining GPL-licensed code with MOCHI.
+- Do not remove license headers or notices.
+- Record the origin and license of reused components in project documentation.
+
+If the licensing implications are unclear, stop and explain the issue before integrating the code.
+
+---
+
+## 10. Project Context Documentation — Mandatory
+
+Maintain this file at the root of the MOCHI repository:
+
+`PROJECT_CONTEXT.md`
+
+This is the permanent technical handover document for the project.
+
+Update it after every approved implementation batch. It must accurately describe:
+- Project vision and scope.
+- Actual architecture and directory structure.
+- Libraries, dependencies, versions, licenses, and source links.
+- Important files and their responsibilities.
+- Completed work and implementation status.
+- Pending work and next steps.
+- Technical decisions and the reasons behind them.
+- Known bugs, risks, and compatibility limitations.
+- Tests performed and actual GitHub Actions build status.
+- Any changes to the four-batch plan.
+
+Documentation rules:
+- Keep it synchronized with the actual source code.
+- Clearly distinguish implemented, partially implemented, planned, and unverified features.
+- Never describe planned work as completed.
+- Preserve important decisions and unresolved questions.
+- Include enough detail for a new Claude conversation to continue without repeating earlier investigations.
+- At the start of a new conversation, read `PROJECT_CONTEXT.md` and inspect relevant source files before continuing.
+- Do not replace the full context with a short summary.
+
+---
+
+## 11. Reporting Format
+
+At the end of each approved batch, provide a concise report:
+
+### Batch status
+- Completed / Partially completed / Blocked
+
+### Files
+- New files
+- Modified files
+- Removed files (only if explicitly approved)
+
+### Technical changes
+- Main functionality implemented
+- Dependencies and licensing notes
+- Important design decisions
+
+### Verification
+- Tests actually run
+- GitHub Actions result
+- Known issues and unverified behavior
+
+### Documentation
+- Confirm whether `PROJECT_CONTEXT.md` was updated
+
+Then stop and wait for the owner's explicit approval.
+
+---
+
+## 12. Immediate First Task — Inspection Only
+
+At the beginning of work:
+
+1. Open and inspect the current MOCHI GitHub repository.
+2. Clone or otherwise retrieve the current InstaGlass repository contents for inspection.
+3. Inspect relevant supporting repositories only where they may solve a clearly identified requirement.
+4. Verify licenses, dependencies, framework entry points, and Android compatibility.
+5. Determine whether a safe and technically viable runtime approach exists for the reported HONOR device and Android environment.
+6. Prepare the source inventory and proposed file list for all four batches.
+7. Report findings in simple language.
+
+**Do not implement Batch 1 yet. Do not modify project files yet. Do not perform Root, bootloader, or other risky device operations. Wait for the owner's explicit approval after presenting the inspection report.**
+
+---
+
+## 13. Non-Negotiable Principles
+
+- Inspect before coding.
+- Verify before claiming.
+- Reuse source responsibly.
+- Keep the architecture modular.
+- Work in four approved batches.
+- Preserve working functionality.
+- Maintain `PROJECT_CONTEXT.md`.
+- Explain risks before risky actions.
+- Never invent test results or compatibility.
+- The owner gives explicit approval before each next batch.
+
+**The goal is a real, maintainable Android project—not a mockup, a pile of copied files, or an unverified promise of compatibility.**
+
+
+---
+
+## 14. Batch 1 — Liquid Glass Engine (status: written, build unverified)
+
+### 14.1 Status (honest summary)
+- **Implemented (source written):** the whole engine, 10 source files, 5 test files, Gradle setup, GitHub Actions workflow, license files.
+- **Verified here:** the engine and test sources compile with Kotlin 2.4.20 against hand-written Android stubs, and all 37 JVM unit tests pass with a local shim runner (see 14.6). The shader logic was compared with InstaGlass after stripping comments and is identical.
+- **NOT verified:** the real Gradle/Android build, the real `android.jar` signatures, the real JUnit run, and any on-device rendering. **GitHub Actions has not run on these files. No green checkmark exists yet.** The files could not be pushed from the Claude sandbox (no repository write access), so the owner must add them to the repository.
+- **Not done by design (scope):** Instagram adapter, settings UI, runtime/hooking bridge, Root, other apps.
+
+### 14.2 Decisions and reasons
+- **Own Gradle module `:engine`** (Android library, package `com.mochi.glass`), no `:app` module yet. Reason: Batch 1 is only the engine; an app shell belongs to Batch 3/4. The workflow builds the library (`assembleDebug`) and runs its unit tests.
+- **No Gradle wrapper in the repo.** Reason: `gradle-wrapper.jar` is a binary the owner cannot easily create from a phone. The workflow installs Gradle 8.11.1 through `gradle/actions/setup-gradle`. A wrapper can be added later.
+- **Plain `android.graphics` / `View` / `Drawable`, no Jetpack Compose, no AndroidX.** Reason: the future target is code drawn inside other apps (their own View hierarchy), and zero runtime dependencies is safest. The engine has **no runtime dependencies**.
+- **minSdk 33, compileSdk 36.** Same minimum as InstaGlass (RuntimeShader/AGSL needs API 33). compileSdk 36 chosen (InstaGlass uses targetSdk 36). Not verified on the owner's device.
+- **Tool versions copied from InstaGlass, not independently verified:** Android Gradle Plugin 8.10.1, Kotlin 2.4.0, Gradle 8.11.1, JDK 21, actions `checkout@v7`, `setup-java@v6`, `setup-gradle@v6`. The Claude sandbox cannot reach Google Maven / Maven Central / Gradle, so none of these were resolved here.
+- **The engine does not know any app.** What is behind the glass comes through the `GlassBackdropSource` interface (adapters implement it in Batch 2).
+
+### 14.3 Directory structure (new files)
+```
+.github/workflows/build.yml          GitHub Actions: unit tests + assembleDebug
+.gitignore                           (existing, unchanged)
+NOTICE                               third-party attribution
+PROJECT_CONTEXT.md                   this file
+build.gradle.kts                     plugin versions
+gradle.properties
+settings.gradle.kts                  includes :engine
+licenses/Apache-2.0.txt              Kyant0/backdrop licence text
+licenses/InstaGlass-MIT.txt          InstaGlass licence text
+engine/build.gradle.kts              Android library, minSdk 33, JUnit only for tests
+engine/src/main/AndroidManifest.xml  empty manifest
+engine/src/main/kotlin/com/mochi/glass/
+    GlassConfig.kt            settings model, defaults, validation (errors / sanitized)
+    GlassGeometry.kt          pure layout maths (rect, corner radius, capture size, shadow room)
+    GlassCapabilities.kt      GlassTier (FULL / BLUR_ONLY / FLAT) and the pure tier decision
+    GlassShaders.kt           AGSL: lens, lens + dispersion, rim light (from Kyant0/backdrop)
+    GlassRim.kt               rim light + outline painting (adapted from InstaGlass)
+    GlassSurfaceDrawable.kt   the renderer + GlassBackdropSource interface
+    GlassView.kt              ready-made View: drawable background, per-frame update, press feedback
+    GlassPressEffect.kt       press spring (grow + glow), FrameScheduler / Choreographer scheduler
+    SpringValue.kt            pure spring maths (response + damping ratio)
+    GlassLog.kt               logcat helper
+engine/src/test/kotlin/com/mochi/glass/
+    GlassConfigTest.kt  GlassGeometryTest.kt  GlassCapabilitiesTest.kt
+    SpringValueTest.kt  GlassPressEffectTest.kt
+```
+
+### 14.4 Rendering techniques (what the code does)
+`GlassSurfaceDrawable` (draw order): outer shadow (cut out of the glass area) -> clip to rounded shape -> background captured into a low-resolution `RenderNode` (default 0.33x) with a `RenderEffect` chain **blur -> saturation -> lens shader** -> colour tint (`1 - transparency`) -> soft top light gradient -> press glow -> inner edge shadow -> thin outline -> angled rim light (AGSL, PLUS blend).
+
+| Effect | Status | Notes |
+|---|---|---|
+| Translucent tint, corner radius, size, shadows, light gradient, outline | Implemented, compiles in stub check, not seen on a device | plain canvas drawing |
+| Background blur + saturation | Implemented, not seen on a device | `RenderEffect`, API 31+ |
+| **Refraction** | Implemented as the real AGSL edge-lens from Kyant0/backdrop (samples are displaced along the edge normal, optional 7-sample colour dispersion). It bends only the **captured copy** of what is behind the glass, within an edge band. It is not full physical refraction and it depends on the adapter providing a real `drawBackdrop`. Not seen on a device. | API 33+ |
+| Rim light | Implemented (AGSL) | falls back to outline only if the shader fails |
+| Press feedback | Implemented: grow (2%), glow under finger, spring return | scaled by `animationIntensity`; 0 = no frames at all |
+| Smooth transitions between configs | **Not implemented** | only the press spring and the reusable `SpringValue` exist |
+
+Fallback tiers (`GlassTier`): FULL (needs API 33, hardware canvas, no failures); BLUR_ONLY (lens/shader unavailable or failed); FLAT (no hardware canvas, capture failed, or API < 31: mostly opaque tint + gradient + outline). A shader or capture exception is caught once, logged under tag `MochiGlass`, and the surface degrades instead of crashing.
+
+Known simplification: the drawable ignores `setAlpha`/`setColorFilter` (same as InstaGlass); use `GlassConfig.transparency`. With no `GlassBackdropSource` (or `hasBackdrop() == false`) the surface draws only its tint over whatever is really behind it, with no blur.
+
+### 14.5 Dependencies and licences
+- Runtime dependencies: **none**. Test: `junit:junit:4.13.2` (EPL-1.0).
+- **Kyant0/backdrop v2.0.0 AGSL shaders** (Apache-2.0, Copyright 2025 Kyant) — https://github.com/Kyant0/backdrop — in `GlassShaders.kt`; logic unchanged, comments translated. Licence text in `licenses/Apache-2.0.txt`, notice in `NOTICE`.
+- **InstaGlass** (MIT, Copyright (c) 2026 maciasdav) — https://github.com/maciasdav/InstaGlass — pipeline structure adapted from `CapsuleGlassDrawable.kt` and `GlassRim.kt`. Licence text in `licenses/InstaGlass-MIT.txt`, notice in `NOTICE`. Everything Instagram-specific was left out. The InstaGlass preview photos are not covered by its licence and were not used.
+- Written independently (not copied): `GlassConfig`, `GlassGeometry`, `GlassCapabilities`, `SpringValue`, `GlassPressEffect`, `GlassView`, the shadows/light-gradient code, tests.
+- InstaGlass files **not reused in Batch 1** (application/Instagram/Xposed specific or Batch 2/4 material): `HookEntry`, `TabBarGlass`, `RailGlass`, `LayoutGuard`, `ScrollWatcher`, `VideoBlur`, `ViewDumper`, `PillMotion`, `PillDragView`, `PillFollower`, `PillApi`, `OffThreadPill`, `RenderThreadAnim` (hidden-API reflection), `BarPressEffect`, `GlassPillDrawable`, `Config`, `Settings`, `ModulePrefs`, `GlassParams` (replaced by `GlassConfig`), and the whole `app/` package. `compileOnly de.robv.android.xposed:api:82` and the Miuix/Compose dependencies were not taken. The LiquidTab and WaThemer repositories (GPL-3.0) were **not** used.
+- The MOCHI repository itself has no licence file yet (owner decision pending).
+
+### 14.6 Tests
+- Written (JUnit 4, JVM only): config defaults/validation/NaN/infinity/clamping, geometry (centring, shadow room, radius, capture size), tier decision, spring (convergence, overshoot, rest, bad time steps), press effect (frame scheduling stops at rest, intensity 0, cancel, dispose, no stacking) with a fake frame scheduler.
+- Run here: compiled with Kotlin 2.4.20 against hand-written stubs of the Android classes (written from memory, so they can hide real signature mismatches); 37 tests executed with a local shim instead of JUnit; **37 passed, 0 failed**. This is NOT the Gradle test task.
+- Not testable without a device or Robolectric (not added): `GlassSurfaceDrawable` drawing, `GlassRim`, `GlassView`, shader behaviour.
+- **GitHub Actions result: not run yet.**
+
+### 14.7 Known limitations and risks
+- Build unverified (14.1). Most likely failure points: tool versions copied from InstaGlass, a signature mismatch against the real Android SDK, the action versions.
+- Nothing was seen on a device. HONOR X9d / Android 17 / MagicOS 11 compatibility is unknown.
+- `GlassView` updates the background on every pre-draw (same approach as InstaGlass); cost on slow devices is unmeasured.
+- Blur on a reduced-resolution capture hides quality loss by design; `backdropResolutionScale` trades speed for sharpness.
+- Video (`SurfaceView`) content cannot be captured by `View.draw`; InstaGlass worked around this in `VideoBlur.kt` (not ported; Batch 2 topic).
+- Runtime/hooking approach for other apps is still undecided (section 4 unchanged).
+
+### 14.8 Exact starting point for Batch 2
+1. Add the Batch 1 files to the repository and get a **green** GitHub Actions run (fix any compile error first).
+2. Then, in Batch 2: create the Instagram adapter as a separate module/package that depends on `:engine` and implements `GlassBackdropSource` (draw the Instagram views that lie behind the bar into the given canvas, as `CapsuleGlassDrawable.record()` does in InstaGlass).
+3. Before writing it, re-read InstaGlass `HookEntry.kt`, `TabBarGlass.kt`, `LayoutGuard.kt`, `ScrollWatcher.kt`, `VideoBlur.kt`, and settle the runtime question (section 4) with evidence; no Root or framework step without explicit approval.
+4. Public engine entry points for adapters: `GlassConfig`, `GlassBackdropSource`, `GlassSurfaceDrawable`, `GlassView`, `GlassPressEffect`, `GlassTier`.

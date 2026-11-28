@@ -1,0 +1,17 @@
+MOCHI
+Third-party material used by the Liquid Glass engine (engine/):
+
+1) AGSL shaders from Kyant0/backdrop v2.0.0 (https://github.com/Kyant0/backdrop)
+   Copyright 2025 Kyant, licensed under the Apache License, Version 2.0.
+   Obtained through InstaGlass. Used in
+   engine/src/main/kotlin/com/mochi/glass/GlassShaders.kt (shader logic unchanged,
+   comments rewritten in English). Full license text: licenses/Apache-2.0.txt
+
+2) InstaGlass (https://github.com/maciasdav/InstaGlass)
+   Copyright (c) 2026 maciasdav, MIT License (licenses/InstaGlass-MIT.txt).
+   The rendering pipeline (low-resolution backdrop RenderNode -> blur -> saturation
+   -> lens shader -> tint -> rim highlight) in GlassSurfaceDrawable.kt and the rim
+   highlight painting in GlassRim.kt are adapted from InstaGlass's
+   CapsuleGlassDrawable.kt and GlassRim.kt.
+
+The InstaGlass preview photos are NOT covered by its MIT license and are not used here.
