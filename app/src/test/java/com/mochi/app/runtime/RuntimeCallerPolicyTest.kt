@@ -5,15 +5,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RuntimeCallerPolicyTest {
-    @Test fun acceptsOnlyTheDedicatedInstagramUid() {
-        assertTrue(RuntimeCallerPolicy.isAllowed(arrayOf("com.instagram.android")))
-        assertFalse(RuntimeCallerPolicy.isAllowed(arrayOf("com.instagram.android:remote")))
-        assertFalse(RuntimeCallerPolicy.isAllowed(arrayOf("com.example.other")))
-        assertFalse(RuntimeCallerPolicy.isAllowed(emptyArray()))
-        assertFalse(RuntimeCallerPolicy.isAllowed(null))
+    @Test fun acceptsOnlyTheVerifiedDedicatedInstagramUid() {
+        assertTrue(RuntimeCallerPolicy.isAllowed("com.instagram.android", arrayOf("com.instagram.android")))
+        assertFalse(RuntimeCallerPolicy.isAllowed("com.instagram.android:remote", arrayOf("com.instagram.android:remote")))
+        assertFalse(RuntimeCallerPolicy.isAllowed("com.example.other", arrayOf("com.example.other")))
+        assertFalse(RuntimeCallerPolicy.isAllowed(null, arrayOf("com.instagram.android")))
+        assertFalse(RuntimeCallerPolicy.isAllowed("com.instagram.android", null))
+        assertFalse(RuntimeCallerPolicy.isAllowed("com.instagram.android", emptyArray()))
     }
 
     @Test fun rejectsSharedUidsEvenWhenInstagramIsOneOfThePackages() {
-        assertFalse(RuntimeCallerPolicy.isAllowed(arrayOf("com.example.shared", "com.instagram.android")))
+        assertFalse(RuntimeCallerPolicy.isAllowed("com.instagram.android", arrayOf("com.example.shared", "com.instagram.android")))
     }
 }
