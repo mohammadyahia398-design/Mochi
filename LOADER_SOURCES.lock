@@ -8,3 +8,5 @@ external/lsplant 49d2e5641dfb222e24cd1fc0e9968a5a00496baa
 external/xz-embedded ae63ae3a36ed01724674e8f3d750dc47bf125410
 services/libxposed 3318940876192e29cf6ab07637e899e22a87ebf0
 xposed/libxposed 39cac0845771547c9c67a3e3ce255af110a54a0e
+external/lsplant/lsplant/src/main/jni/external/dex_builder ac7fb2230954ee311808bad469b0db501f31bfb8
+external/lsplant/lsplant/src/main/jni/external/dex_builder/external/parallel_hashmap 0cd57d29a959256ed66b2afdd1009928fc625d09

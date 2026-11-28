@@ -79,6 +79,11 @@ jobs:
             services/libxposed \
             xposed/libxposed
 
+          # LSPlant contains the DEX builder as a nested submodule; DEX builder
+          # itself pins the header-only parallel-hashmap dependency.
+          git -C lspatch/core/external/lsplant submodule update --init lsplant/src/main/jni/external/dex_builder
+          git -C lspatch/core/external/lsplant/lsplant/src/main/jni/external/dex_builder submodule update --init external/parallel_hashmap
+
           while read -r path expected; do
             actual="$(git -C "lspatch/core/$path" rev-parse HEAD)"
             if [[ "$actual" != "$expected" ]]; then

@@ -67,7 +67,7 @@ Both upstream pull requests remain unmerged at the time of this audit. The build
 The CLI build path `:jar:buildRelease` includes:
 - `:patch` and `:apkzlib`;
 - `:patch-loader` and `:meta-loader` payloads;
-- Vector core modules required by the hook runtime;
+- Vector core modules required by the hook runtime, including pinned LSPlant, Dobby, XZ, fmt, DexBuilder and parallel-hashmap sources;
 - Commons IO 2.22.0, JCommander 1.82, Gson 2.15.0, Guava 33.7.2-jre, Android apksig 8.0.2, Bouncy Castle 1.87, JSR-305, AutoValue annotations/processor, and hidden API bypass.
 
 The upstream LSPatch pin had Bouncy Castle 1.70 and Guava 32.0.1-jre. Those are not accepted for our build:
