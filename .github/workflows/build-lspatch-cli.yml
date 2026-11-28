@@ -92,6 +92,20 @@ jobs:
             fi
           done < <(grep -v '^#' LOADER_SOURCES.lock)
 
+      - name: Install pinned Ninja for C++20 module support
+        shell: bash
+        run: |
+          set -euo pipefail
+          NINJA_DIR="$RUNNER_TEMP/ninja-1.13.1"
+          mkdir -p "$NINJA_DIR"
+          curl -fsSL "https://github.com/ninja-build/ninja/releases/download/v1.13.1/ninja-linux.zip" -o "$NINJA_DIR/ninja-linux.zip"
+          echo "0830252db77884957a1a4b87b05a1e2d9b5f658b8367f82999a941884cbe0238  $NINJA_DIR/ninja-linux.zip" | sha256sum -c -
+          unzip -q "$NINJA_DIR/ninja-linux.zip" -d "$NINJA_DIR"
+          chmod +x "$NINJA_DIR/ninja"
+          echo "$NINJA_DIR" >> "$GITHUB_PATH"
+          export PATH="$NINJA_DIR:$PATH"
+          test "$(ninja --version)" = "1.13.1"
+
       - name: Report and enforce patched CLI dependency versions
         working-directory: lspatch
         shell: bash
