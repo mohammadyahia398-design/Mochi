@@ -21,6 +21,8 @@ class GlassView @JvmOverloads constructor(
     private val pressEffect = GlassPressEffect(onChanged = { onPressChanged() })
     private val surface = GlassSurfaceDrawable(resources.displayMetrics.density, pressEffect = pressEffect)
 
+    private var released = false
+
     private val preDrawListener = ViewTreeObserver.OnPreDrawListener {
         surface.updateBackdrop()
         true
@@ -56,7 +58,7 @@ class GlassView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        viewTreeObserver.addOnPreDrawListener(preDrawListener)
+        if (!released) viewTreeObserver.addOnPreDrawListener(preDrawListener)
     }
 
     override fun onDetachedFromWindow() {
@@ -79,9 +81,13 @@ class GlassView @JvmOverloads constructor(
 
     /** Stop animations and free the captured background. The view cannot be reused afterwards. */
     fun release() {
-        background = null
+        if (released) return
+        released = true
+        val observer = viewTreeObserver
+        if (observer.isAlive) observer.removeOnPreDrawListener(preDrawListener)
         pressEffect.dispose()
         surface.release()
+        background = null
     }
 
     private fun onPressChanged() {
