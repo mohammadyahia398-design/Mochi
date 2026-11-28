@@ -70,7 +70,12 @@ The CLI build path `:jar:buildRelease` includes:
 - Vector core modules required by the hook runtime;
 - Commons IO 2.22.0, JCommander 1.82, Gson 2.15.0, Guava 33.7.2-jre, Android apksig 8.0.2, Bouncy Castle 1.87, JSR-305, AutoValue annotations/processor, and hidden API bypass.
 
-The upstream LSPatch pin had Bouncy Castle 1.70 and Guava 32.0.1-jre. Those are not accepted for our build: Bouncy Castle 1.70 falls inside current affected ranges for multiple 2026 advisories, and Guava 32.0.1-jre is affected by a 2026 deserialization resource-exhaustion advisory. The private build patch upgrades Bouncy Castle to 1.87 and Guava to 33.7.2-jre, and refreshes Commons IO and Gson. CI asserts the upgraded versions are actually resolved and rejects the old coordinates.
+The upstream LSPatch pin had Bouncy Castle 1.70 and Guava 32.0.1-jre. Those are not accepted for our build:
+- Bouncy Castle 1.70 is inside the affected range for [CVE-2026-5588](https://cve.publicdato.com/cve/CVE-2026-5588) and [CVE-2026-71888](https://nvd.nist.gov/vuln/detail/CVE-2026-71888). The official [Bouncy Castle 1.87 release](https://www.bouncycastle.org/download/bouncy-castle-java/) includes security and correctness fixes.
+- Guava 32.0.1-jre is affected by [CVE-2026-102554](https://osv.dev/vulnerability/RHLW-2026-beae96651cf48d01), a deserialization resource-exhaustion issue; the dependency advisory lists 33.7.2-jre as the non-vulnerable version.
+- Gson 2.13.1 had no direct vulnerability listed in the package advisory, but is refreshed to 2.15.0. Commons IO is refreshed to 2.22.0; its published security page lists CVE-2024-47554 as fixed in 2.14.0 and later.
+
+The private build patch upgrades Bouncy Castle to 1.87 and Guava to 33.7.2-jre, and refreshes Commons IO and Gson. CI asserts the upgraded versions are actually resolved and rejects the old coordinates. Android apksig 8.0.2 and JCommander 1.82 are retained for compatibility; the reviewed package sources did not show a direct advisory for these selected versions.
 
 The `:manager` module is intentionally excluded. Its manifest declares broad package visibility, Internet/network-state, package install/delete, foreground service, boot receiver and notification permissions; its source also includes network-backed module-store dependencies and Shizuku integration. None of those manager features is needed for the integrated CLI patch path.
 
