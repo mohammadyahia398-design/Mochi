@@ -1,7 +1,7 @@
 # MOCHI Security Baseline
 
 Status: initial source-level audit and CI hardening  
-Audited repository revision: `20305c29ee8fd025c7aac6b7d8327abca551b4d3`  
+Audited MOCHI repository revision: `20305c29ee8fd025c7aac6b7d8327abca551b4d3`  
 Scope: MOCHI app, engine, Instagram adapter, Gradle declarations, manifests and build workflow.
 
 ## Intended security boundary
@@ -15,7 +15,7 @@ The adapter is intended to:
 - read only MOCHI's visual settings through a read-only ContentProvider call;
 - fail closed if the provider/configuration is unavailable.
 
-## Direct dependency inventory
+## Direct MOCHI dependency inventory
 
 | Module | Direct dependency | Version / scope | Purpose |
 |---|---|---|---|
@@ -36,13 +36,47 @@ Build plugins declared directly:
 - Kotlin Android 2.4.0
 - Kotlin Compose compiler plugin 2.4.0
 
-No HTTP client, analytics SDK, crash-reporting SDK, ad SDK, advertising identifier SDK, or remote database SDK is declared directly in the inspected Gradle files.
+No HTTP client, analytics SDK, crash-reporting SDK, ad SDK, advertising identifier SDK, or remote database SDK is declared directly in the inspected MOCHI Gradle files.
 
-The CI dependency report is now emitted for `debugRuntimeClasspath`. This is important because a direct-dependency list alone cannot establish the full transitive dependency graph.
+The CI dependency report is emitted for `debugRuntimeClasspath`. A direct-dependency list alone cannot establish the full transitive dependency graph.
 
-## Source-level observations
+## Loader choice and scope
 
-- The app manifest declares no Android permissions. It exposes only the launcher Activity and a settings provider.
+**Selected candidate: JingMatrix/LSPatch integrated CLI, built from pinned source — not the LSPatch Manager app.**
+
+Why this route:
+- LSPatch's integrated mode embeds the module and runtime into one target APK; it does not require Root, Magisk, KernelSU, Zygisk, or a resident manager app.
+- We build only Gradle task `:jar:buildRelease`, which creates the standalone patcher CLI and its embedded loader payload. We deliberately do not build or install `:manager`.
+- The CLI is a build-time tool, not an Android app installed on the phone.
+- The default CLI signature-bypass level is 0. We will keep it disabled unless a separately reviewed, demonstrated compatibility need arises.
+- The patcher source adds `QUERY_ALL_PACKAGES` only in manager mode and adds extra permissions only when explicitly requested. Our intended integrated CLI invocation will not enable manager mode, add permissions, request cleartext traffic, inject a DocumentsProvider, or use Google-services replacement.
+
+This is a candidate selected for controlled testing, not yet approved for installation.
+
+## Pinned compatibility fixes used by the CLI build
+
+The dedicated CI workflow starts from LSPatch master commit `4d573639e4192c33afb3f1b76b16fc248dbeb830`, then applies two reviewed, pinned changes:
+
+1. `hyowonbernabe/LSPatch` commit `ba20bceec4116aba06067cfdb626abc7858667e7`: updates the Vector core submodule to `c4a701aadbf9b4c7a7a65046fe4b9be322a909da`, which addresses the Android 17 tagged-`jfieldID` crash.
+2. `2B-4G10/LSPatch` commit `bfe019ecdbc27be999a9c6c03850300e9bdd8df2`: aligns the embedded native libraries and original APK to 16 KiB boundaries, addressing the 16 KiB page-device crash.
+
+Both upstream pull requests remain unmerged at the time of this audit. The build pins exact commit hashes rather than following moving branches. The exact diffs are small and were inspected: the first changes only a submodule pointer; the second changes only APK/native-library alignment constants.
+
+## LSPatch CLI dependency inventory (first pass)
+
+The CLI build path `:jar:buildRelease` includes:
+- `:patch` and `:apkzlib`;
+- `:patch-loader` and `:meta-loader` payloads;
+- Vector core modules required by the hook runtime;
+- Commons IO, JCommander, Gson, Guava, Android apksig, Bouncy Castle, JSR-305, AutoValue annotations/processor, and hidden API bypass.
+
+The `:manager` module is intentionally excluded. Its manifest declares broad package visibility, Internet/network-state, package install/delete, foreground service, boot receiver and notification permissions; its source also includes network-backed module-store dependencies and Shizuku integration. None of those manager features is needed for the integrated CLI patch path.
+
+The dedicated CLI workflow prints the resolved dependency graphs for the patcher, APK library and loader modules before building. This remains a first-pass source/dependency audit; native Vector/LSPlant/Dobby code and transitive artifacts still require review and integrity pinning before a device release.
+
+## Source-level MOCHI observations
+
+- The MOCHI app manifest declares no Android permissions. It exposes only the launcher Activity and a settings provider.
 - The provider's `call` method accepts one read-only settings method, checks the caller package and UID package list, and returns bounded visual parameters. Its general query/insert/update/delete surfaces are inert.
 - DataStore stores only visual values such as blur, tint, transparency, and animation intensity.
 - The adapter hooks Activity lifecycle methods and does not implement message APIs, account APIs, network APIs, accessibility services, camera/microphone capture, or input automation.
@@ -51,18 +85,13 @@ The CI dependency report is now emitted for `debugRuntimeClasspath`. This is imp
 
 ## CI privacy gate
 
-The merged debug APK is checked after assembly with Android's `aapt dump permissions`. The build fails if *any* `uses-permission` entry appears in the final APK. The manifest also explicitly removes common network, camera, microphone, contacts, SMS, call-log, location, media/storage, package-query, overlay, boot and notification permissions if a dependency attempts to merge them.
+The merged debug MOCHI APK is checked after assembly with Android's `aapt dump permissions`. The build fails if *any* `uses-permission` entry appears in the final MOCHI APK. The manifest also explicitly removes common network, camera, microphone, contacts, SMS, call-log, location, media/storage, package-query, overlay, boot and notification permissions if a dependency attempts to merge them.
 
 This is a guardrail, not proof that arbitrary future native code is safe. A new dependency or permission must be reviewed before the gate is changed.
 
-## Loader decision — not approved for device installation yet
+## Important process boundary
 
-JingMatrix/LSPatch is the closest fit because its integrated mode patches one APK and embeds the module without Root, Magisk or Zygisk. However, the inspected upstream master cannot yet be approved for this Android 17 target:
-
-1. Its pinned Vector core has an Android 17 native crash. PR #133 proposes the core update that fixes it, but that PR is still open.
-2. Issue #140 reports an independent 16 KiB APK-entry alignment crash in LSPatch 1.2/canary 492. The upstream issue is open.
-
-The safe engineering route is a reproducible private fork/build with both fixes reviewed and included, followed by CI checks and runtime validation on the target Android version and page size. Do not install an upstream stock LSPatch build on the target device as a workaround.
+An Xposed module executes inside Instagram's process. That means the module technically shares the process's privileges and could access process memory if malicious code were written. The current MOCHI adapter source does not contain such code, but Android's permission system cannot sandbox a module away from its host process. This is why we will inspect every MOCHI source change and every loader/native dependency, and why no opaque module or unreviewed feature will be embedded.
 
 ## Audit limits and release gates
 

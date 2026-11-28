@@ -1,0 +1,101 @@
+name: Build rootless LSPatch CLI
+
+on:
+  push:
+    paths:
+      - ".github/workflows/build-lspatch-cli.yml"
+      - "SECURITY_BASELINE.md"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lspatch-cli-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  build-cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: ""
+
+      - name: Install pinned Android build tools
+        run: |
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;29.0.13113456" "cmake;3.29.8"
+          test -d "${ANDROID_HOME}/platforms/android-37.0"
+          if [ ! -e "${ANDROID_HOME}/platforms/android-37" ]; then
+            ln -s android-37.0 "${ANDROID_HOME}/platforms/android-37"
+          fi
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Fetch pinned LSPatch source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone https://github.com/JingMatrix/LSPatch.git lspatch
+          git -C lspatch checkout --detach 4d573639e4192c33afb3f1b76b16fc248dbeb830
+
+          # Android 17 ART jfieldID fix. This PR changes only the Vector core submodule pointer.
+          git -C lspatch fetch --no-tags https://github.com/hyowonbernabe/LSPatch.git ba20bceec4116aba06067cfdb626abc7858667e7
+          git -C lspatch cherry-pick FETCH_HEAD
+
+          # 16 KiB APK entry alignment fix. This PR changes only the two alignment rules.
+          git -C lspatch fetch --no-tags https://github.com/2B-4G10/LSPatch.git bfe019ecdbc27be999a9c6c03850300e9bdd8df2
+          git -C lspatch cherry-pick FETCH_HEAD
+
+          EXPECTED_CORE="c4a701aadbf9b4c7a7a65046fe4b9be322a909da"
+          ACTUAL_CORE="$(git -C lspatch ls-tree HEAD core | awk '{print $3}')"
+          test "$ACTUAL_CORE" = "$EXPECTED_CORE"
+
+          git -C lspatch submodule sync --recursive
+          git -C lspatch submodule update --init --recursive
+          test "$(git -C lspatch/core rev-parse HEAD)" = "$EXPECTED_CORE"
+
+      - name: Report CLI dependency graph
+        working-directory: lspatch
+        run: |
+          ./gradlew --no-daemon :jar:dependencies --configuration runtimeClasspath
+          ./gradlew --no-daemon :patch:dependencies --configuration runtimeClasspath
+          ./gradlew --no-daemon :apkzlib:dependencies --configuration runtimeClasspath
+          ./gradlew --no-daemon :patch-loader:dependencies --configuration releaseRuntimeClasspath
+          ./gradlew --no-daemon :meta-loader:dependencies --configuration releaseRuntimeClasspath
+
+      - name: Build manager-free integrated patcher
+        working-directory: lspatch
+        run: ./gradlew --no-daemon :jar:buildRelease --stacktrace
+
+      - name: Verify CLI and embedded runtime payload
+        working-directory: lspatch
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          jars=(out/release/*.jar)
+          test "${#jars[@]}" -eq 1
+          java -jar "${jars[0]}" --help
+          jar tf "${jars[0]}" | grep -Fx "assets/lspatch/metaloader.dex"
+          jar tf "${jars[0]}" | grep -Fx "assets/lspatch/loader.dex"
+          jar tf "${jars[0]}" | grep -Fx "assets/lspatch/so/arm64-v8a/liblspatch.so"
+          # This workflow intentionally builds only :jar:buildRelease; manager.apk is not built.
+          test ! -d out/release/manager
+
+      - name: Upload manager-free LSPatch CLI
+        uses: actions/upload-artifact@v6
+        with:
+          name: mochi-lspatch-cli-android17-16k
+          path: lspatch/out/release/*.jar
+          if-no-files-found: error
+          retention-days: 7
