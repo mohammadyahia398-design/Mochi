@@ -55,6 +55,7 @@ import com.mochi.app.settings.AppGlassSettings
 import com.mochi.app.settings.MochiSettings
 import com.mochi.app.settings.TargetApp
 import com.mochi.glass.GlassConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -78,8 +79,13 @@ fun SettingsScreen(repository: SettingsRepository) {
 
     fun save(next: AppGlassSettings) {
         scope.launch {
-            runCatching { repository.saveAppSettings(TargetApp.INSTAGRAM, next) }
-                .onFailure { snackbar.showSnackbar("تعذر حفظ الإعدادات. حاول مرة أخرى.") }
+            try {
+                repository.saveAppSettings(TargetApp.INSTAGRAM, next)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                snackbar.showSnackbar("تعذر حفظ الإعدادات. حاول مرة أخرى.")
+            }
         }
     }
 
