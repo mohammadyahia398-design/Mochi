@@ -52,8 +52,15 @@ class MochiRuntimeConfigProvider : ContentProvider() {
         if (method != MochiRuntimeContract.METHOD_READ_INSTAGRAM) return null
 
         val appContext = context?.applicationContext ?: return unavailableBundle()
-        val callerPackages = appContext.packageManager.getPackagesForUid(Binder.getCallingUid())
-        if (!RuntimeCallerPolicy.isAllowed(callerPackages)) {
+        val trustedCaller = try {
+            RuntimeCallerPolicy.isAllowed(
+                getCallingPackage(),
+                appContext.packageManager.getPackagesForUid(Binder.getCallingUid()),
+            )
+        } catch (_: Exception) {
+            false
+        }
+        if (!trustedCaller) {
             Log.w(TAG, "Rejected runtime config request from an untrusted UID")
             return unavailableBundle()
         }
