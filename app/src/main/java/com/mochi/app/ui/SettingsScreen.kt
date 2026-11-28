@@ -485,13 +485,18 @@ private fun SettingSlider(
 ) {
     var draft by remember(value) { mutableFloatStateOf(value.coerceIn(range.start, range.endInclusive)) }
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        val liveValueText = when {
+            valueText.endsWith("%") -> "${(draft * 100f).roundToInt()}%"
+            valueText.endsWith(" dp") -> "${draft.roundToInt()} dp"
+            else -> String.format(Locale.US, "%.1f", draft)
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(title, fontWeight = FontWeight.Medium, fontSize = 13.sp)
-            Text(valueText, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+            Text(liveValueText, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
         }
         Slider(
             value = draft,
