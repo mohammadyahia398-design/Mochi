@@ -107,15 +107,15 @@ fun SettingsScreen(repository: SettingsRepository) {
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Header()
-            StatusPanel()
+            StatusPanel(instagram.enabled)
             AppSection()
             SectionHeading("مظهر الزجاج", "اضبط خصائص السطح الزجاجي الخاص بـ Instagram.")
             PreviewPanel(instagram)
             Panel {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Label("تفعيل إعداد Instagram", 14, MochiPalette.text, FontWeight.SemiBold)
-                        Label("يُحفظ محلياً؛ التطبيق داخل Instagram ينتظر جسر الربط.", 11, MochiPalette.secondary)
+                        Label("تفعيل التأثير داخل Instagram", 14, MochiPalette.text, FontWeight.SemiBold)
+                        Label("يُرسل إلى محول Instagram عند توفر إطار تشغيل متوافق.", 11, MochiPalette.secondary)
                     }
                     Toggle(instagram.enabled) { save(instagram.copy(enabled = it)) }
                 }
@@ -199,14 +199,27 @@ private fun Header() {
 }
 
 @Composable
-private fun StatusPanel() {
+private fun StatusPanel(enabled: Boolean) {
     Panel(container = MochiPalette.surface) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(MochiPalette.warning))
+            Box(
+                Modifier.size(8.dp).clip(CircleShape)
+                    .background(if (enabled) MochiPalette.accent else MochiPalette.warning),
+            )
             Spacer(Modifier.width(9.dp))
-            Label("المحرك جاهز — الربط النهائي لم يكتمل", 13, MochiPalette.text, FontWeight.SemiBold)
+            Label(
+                if (enabled) "التأثير مفعّل في إعدادات MOCHI" else "المحرك جاهز — التأثير متوقف",
+                13,
+                MochiPalette.text,
+                FontWeight.SemiBold,
+            )
         }
-        Label("يمكن ضبط المظهر وحفظه الآن. تطبيق الإعدادات داخل Instagram يحتاج جسر الربط وإطار تشغيل متوافق.", 12, MochiPalette.secondary, lineHeight = 18)
+        Label(
+            "تُرسل الإعدادات بأمان إلى محول Instagram. يتطلب ظهور التأثير إطار تشغيل Xposed متوافقاً وتفعيل MOCHI ضمن نطاق Instagram.",
+            12,
+            MochiPalette.secondary,
+            lineHeight = 18,
+        )
     }
 }
 
