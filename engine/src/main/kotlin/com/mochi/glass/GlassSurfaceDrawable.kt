@@ -26,6 +26,7 @@ import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.SystemClock
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -60,7 +61,7 @@ interface GlassBackdropSource {
 class GlassSurfaceDrawable(
     private val density: Float,
     config: GlassConfig = GlassConfig(),
-    var backdropSource: GlassBackdropSource? = null,
+    backdropSource: GlassBackdropSource? = null,
     var pressEffect: GlassPressEffect? = null,
 ) : Drawable() {
 
@@ -71,6 +72,8 @@ class GlassSurfaceDrawable(
             if (clean == field) return
             field = clean
             configVersion++
+            // A changed configuration gets one fresh attempt at compiling the lens shader.
+            lensFailed = false
             invalidateSelf()
         }
 
@@ -106,21 +109,51 @@ class GlassSurfaceDrawable(
     private var released = false
     private var lensFailed = false
     private var backdropFailed = false
+    private var backdropFailureCount = 0
+    private var nextBackdropRetryAtMs = 0L
+
+    /** Replace the source safely and allow a previously failed capture to recover. */
+    var backdropSource: GlassBackdropSource? = backdropSource
+        set(value) {
+            if (field === value) return
+            field = value
+            recorded = false
+            backdropFailed = false
+            backdropFailureCount = 0
+            nextBackdropRetryAtMs = 0L
+            invalidateSelf()
+        }
     private var lastCanvasHardware = true
     private var sheenHeight = -1f
     private var sheenAlpha = -1f
 
     /** Re-record the background behind the surface. Cheap enough to call on every frame. */
     fun updateBackdrop() {
-        if (released || backdropFailed) return
-        val source = backdropSource ?: return
-        if (!source.hasBackdrop()) return
-        val rect = currentRect() ?: return
+        if (released) return
+        val source = backdropSource ?: run {
+            recorded = false
+            return
+        }
+        // Capture failures are isolated, but not permanent: retry with bounded backoff.
+        if (backdropFailed && SystemClock.uptimeMillis() < nextBackdropRetryAtMs) return
         try {
+            if (!source.hasBackdrop()) {
+                recorded = false
+                invalidateSelf()
+                return
+            }
+            val rect = currentRect() ?: return
             record(source, rect)
+            backdropFailed = false
+            backdropFailureCount = 0
+            nextBackdropRetryAtMs = 0L
         } catch (t: Throwable) {
+            recorded = false
             backdropFailed = true
-            GlassLog.w("background capture failed; the glass falls back to a flat surface", t)
+            backdropFailureCount = (backdropFailureCount + 1).coerceAtMost(8)
+            val delayMs = (250L shl (backdropFailureCount - 1)).coerceAtMost(MAX_BACKDROP_RETRY_DELAY_MS)
+            nextBackdropRetryAtMs = SystemClock.uptimeMillis() + delayMs
+            GlassLog.w("background capture failed; the glass is degraded and will retry safely", t)
             invalidateSelf()
         }
     }
@@ -342,5 +375,6 @@ class GlassSurfaceDrawable(
         const val INNER_SHADOW_STROKE_DP = 3f
         const val INNER_SHADOW_BLUR_DP = 4f
         const val INNER_SHADOW_SHIFT_DP = 2f
+        const val MAX_BACKDROP_RETRY_DELAY_MS = 8_000L
     }
 }
