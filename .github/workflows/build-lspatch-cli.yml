@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: lspatch-cli-\${{ github.run_id }}
+  group: lspatch-cli-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -36,9 +36,9 @@ jobs:
         run: |
           sdkmanager "platforms;android-37.0" "build-tools;37.0.0" \
             "ndk;29.0.13113456" "ndk;29.0.14206865" "cmake;3.31.6"
-          test -d "\${ANDROID_HOME}/platforms/android-37.0"
-          if [ ! -e "\${ANDROID_HOME}/platforms/android-37" ]; then
-            ln -s android-37.0 "\${ANDROID_HOME}/platforms/android-37"
+          test -d "${ANDROID_HOME}/platforms/android-37.0"
+          if [ ! -e "${ANDROID_HOME}/platforms/android-37" ]; then
+            ln -s android-37.0 "${ANDROID_HOME}/platforms/android-37"
           fi
 
       - uses: gradle/actions/setup-gradle@v6
@@ -105,11 +105,11 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           jars=(out/release/*.jar)
-          test "\${#jars[@]}" -eq 1
-          java -jar "\${jars[0]}" --help
-          jar tf "\${jars[0]}" | grep -Fx "assets/lspatch/metaloader.dex"
-          jar tf "\${jars[0]}" | grep -Fx "assets/lspatch/loader.dex"
-          jar tf "\${jars[0]}" | grep -Fx "assets/lspatch/so/arm64-v8a/liblspatch.so"
+          test "${#jars[@]}" -eq 1
+          java -jar "${jars[0]}" --help
+          jar tf "${jars[0]}" | grep -Fx "assets/lspatch/metaloader.dex"
+          jar tf "${jars[0]}" | grep -Fx "assets/lspatch/loader.dex"
+          jar tf "${jars[0]}" | grep -Fx "assets/lspatch/so/arm64-v8a/liblspatch.so"
           test ! -d out/release/manager
 
       - name: Upload manager-free LSPatch CLI
