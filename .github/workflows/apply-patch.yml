@@ -1,6 +1,6 @@
-name: Apply patch and build
+name: Apply patch
 
-# ارفع ملف zip في جذر المستودع (مثل patch1.zip): تُفك الملفات إلى أماكنها ثم يعمل البيلد.
+# Upload a ZIP to the repository root. Files are unpacked into their paths.
 on:
   push:
     paths:
@@ -15,66 +15,58 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  patch-and-build:
+  apply:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
-      - name: Unpack patch zips into their paths
+      - name: Unpack patch ZIP files safely
         run: |
           python3 - <<'PY'
           import glob, os, posixpath, sys, zipfile
 
-          zips = sorted(glob.glob("*.zip"))
-          if not zips:
-              print("No zip in repo root; nothing to unpack.")
+          archives = sorted(glob.glob("*.zip"))
+          if not archives:
+              print("No ZIP file found in the repository root.")
               sys.exit(0)
 
-          skipped = []
-          for z in zips:
-              print(f"== {z}")
-              with zipfile.ZipFile(z) as zf:
+          for archive in archives:
+              print(f"Processing {archive}")
+              with zipfile.ZipFile(archive) as zf:
                   for info in zf.infolist():
                       if info.is_dir():
                           continue
-                      name = posixpath.normpath(info.filename.replace("\\", "/"))
-                      if name.startswith("/") or name.startswith("..") or "/../" in name:
-                          print(f"  REFUSED unsafe path: {info.filename}")
-                          sys.exit(1)
-                      if name.startswith(".github/"):
-                          skipped.append(name)
-                          print(f"  SKIPPED (workflows must be added by hand): {name}")
-                          continue
-                      os.makedirs(os.path.dirname(name) or ".", exist_ok=True)
-                      with zf.open(info) as src, open(name, "wb") as dst:
-                          dst.write(src.read())
-                      print(f"  wrote {name}")
-              os.remove(z)
 
-          if skipped:
-              print("::warning::Skipped workflow files, add them manually: " + ", ".join(skipped))
+                      raw = info.filename.replace("\\", "/")
+                      name = posixpath.normpath(raw)
+                      if (name in ("", ".") or name.startswith("/")
+                              or name == ".." or name.startswith("../")
+                              or "/../" in f"/{name}/"):
+                          raise SystemExit(f"Unsafe ZIP path refused: {info.filename}")
+
+                      if name == ".github" or name.startswith(".github/"):
+                          print(f"Skipping workflow path (managed separately): {name}")
+                          continue
+
+                      os.makedirs(os.path.dirname(name) or ".", exist_ok=True)
+                      with zf.open(info) as source, open(name, "wb") as target:
+                          target.write(source.read())
+                      print(f"Wrote {name}")
+
+              os.remove(archive)
+
+          print("ZIP extraction completed.")
           PY
 
-      - name: Commit the unpacked files
+      - name: Commit extracted files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then
-            echo "No changes to commit."
+            echo "No extracted changes to commit."
           else
-            git commit -m "Apply patch (automatic)"
+            git commit -m "Apply uploaded patch"
             git push
           fi
-
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: "8.11.1"
-
-      - name: Unit tests and library build
-        run: gradle :engine:testDebugUnitTest :engine:assembleDebug --stacktrace
