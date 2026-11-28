@@ -42,6 +42,7 @@ jobs:
           :engine:assembleDebug
           :instagram-adapter:testDebugUnitTest
           :instagram-adapter:assembleDebug
+          :app:testDebugUnitTest
           :app:assembleDebug
           --stacktrace
 

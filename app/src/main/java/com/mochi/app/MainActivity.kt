@@ -1,27 +1,25 @@
 package com.mochi.app
 
-import android.app.Activity
 import android.os.Bundle
-import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import com.mochi.app.data.DataStoreSettingsRepository
+import com.mochi.app.ui.MochiTheme
+import com.mochi.app.ui.SettingsScreen
 
-/** Minimal launcher shell. The settings and per-app controls are reserved for Batch 3. */
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
+    private val settingsRepository by lazy {
+        DataStoreSettingsRepository(applicationContext)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val message = """
-            MOCHI
-
-            Instagram Liquid Glass adapter is included.
-
-            Enable MOCHI for Instagram in a compatible Xposed framework.
-            The settings and control panel will be added in Batch 3.
-
-            Runtime compatibility with your device has not yet been verified.
-        """.trimIndent()
-        setContentView(TextView(this).apply {
-            text = message
-            textSize = 16f
-            setPadding(32, 48, 32, 48)
-        })
+        enableEdgeToEdge()
+        setContent {
+            MochiTheme {
+                SettingsScreen(repository = settingsRepository)
+            }
+        }
     }
 }

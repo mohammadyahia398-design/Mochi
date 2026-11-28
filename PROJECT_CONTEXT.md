@@ -1,7 +1,7 @@
 # MOCHI — Project Context
 **Document:** `PROJECT_CONTEXT.md`  
-**Project status:** Batch 1 verified green by GitHub Actions; Batch 2 (Instagram adapter) source integrated; Batch 2 build pending.  
-**Last updated:** 2026-11-28 (Batch 2 implementation)
+**Project status:** Batch 1 and Batch 2 verified green by GitHub Actions; Batch 3 (Settings & Controls) implemented in source; Batch 3 build pending.  
+**Last updated:** 2026-11-28 (Batch 3 implementation)
 
 ---
 
@@ -495,16 +495,16 @@ Known simplification: the drawable ignores `setAlpha`/`setColorFilter` (same as 
 
 ### Current repository state
 - The Batch 1 engine source, its five JVM test files, Gradle project files, license texts, NOTICE, and PROJECT_CONTEXT.md are present in the live `main` branch.
-- The project currently contains the Android library module `:engine`; it does not yet contain the MOCHI Android application module, settings UI, Instagram adapter, or runtime/hooking bridge.
+- At the time of this historical review, the repository contained only `:engine`. Subsequent commits added `:instagram-adapter` and `:app`; see the later authoritative status section at the end of this document.
 - The earlier statement in section 3 describing the repository as containing only the initial `.gitignore` is historical and no longer describes the current repository.
 
 ### Workflow correction
 - Workflow files are located at `.github/workflows/apply-patch.yml` and `.github/workflows/build.yml`.
 - `Apply patch` accepts root-level ZIP uploads, safely rejects path traversal, skips workflow files, extracts the remaining files, removes processed ZIP archives, and commits the extracted changes.
 - GitHub Actions pushes made with the repository's `GITHUB_TOKEN` do not normally trigger a second `push` workflow. Therefore `Build` now also listens for completion of the `Apply patch` workflow using `workflow_run`, and runs only when the patch workflow completed successfully.
-- `Build` runs `:engine:testDebugUnitTest` and `:engine:assembleDebug`, then uploads the generated engine AAR as the `mochi-engine-debug` artifact.
+- At that historical point, `Build` ran the engine tests and AAR task. The later workflow also tests the Instagram adapter and app, assembles the app APK, and uploads the APK plus engine AAR; see section 16.
 - Direct source pushes, pull requests, and manual dispatches also trigger `Build`.
-- Workflow source changes have been committed to `main`. A successful GitHub Actions run is still required before the build can be marked green/verified.
+- Workflow source changes have been committed to `main`. That was the status at the time of the historical review; later verified green runs are recorded in section 16.
 
 ### Verified build configuration
 - Root Gradle plugin versions: Android Gradle Plugin 8.10.1 and Kotlin Android plugin 2.4.0.
@@ -515,7 +515,7 @@ Known simplification: the drawable ignores `setAlpha`/`setColorFilter` (same as 
 
 ### Current verification status
 - Source files and build configuration were retrieved from the live repository.
-- No successful GitHub Actions result has been confirmed in this review. Do not call the project build-successful until the Build workflow shows a green check.
+- No successful run had been confirmed at that historical review time. Later successful runs are recorded in section 16.
 - Device rendering and app-injection remain untested. The current repository is an engine library, not yet a complete installable MOCHI application.
 
 ### Next action
@@ -547,10 +547,53 @@ Known simplification: the drawable ignores `setAlpha`/`setColorFilter` (same as 
 - Updated GitHub Actions to test the adapter, build the application APK, and upload the APK plus engine AAR.
 
 **Known limitations / not yet verified**
-- Batch 2 is source-integrated only until its GitHub Actions run completes successfully.
+- Batch 2 was initially source-integrated pending CI; its subsequent successful run is recorded in section 16.
 - The current adapter overlays Instagram's existing phone bottom bar. It does not yet float the bar over the feed or rewrite Instagram's content margins; those invasive layout changes are intentionally deferred until the basic adapter is validated.
 - Tablet/side-rail navigation is not implemented in this batch.
 - Instagram's UI changes across releases. The adapter requires at least four recognized tab views and safely does nothing if they are missing.
 - The module requires a compatible Xposed runtime and typically Root. The InstaGlass README lists LSPosed or Vector; this does **not** establish compatibility with the owner's HONOR X9d / Android 17 / MagicOS environment.
 - No device installation or live Instagram test has been performed. Do not unlock the bootloader, root, or install a framework based only on this source build.
-- Batch 3 (Settings & Controls) must not begin until the owner reviews the Batch 2 report and explicitly approves it.
+- Batch 3 began only after the owner explicitly approved it on 2026-11-28.
+
+
+---
+
+## 16. Authoritative live status — 2026-11-28 (Batch 3)
+
+This section supersedes older status statements above where they conflict. Earlier sections are retained as historical decision records.
+
+### Verified Batch 2 build
+- Commit: `995972bf6aaa405f6648f5083925c2c296766b46`
+- GitHub Actions run: https://github.com/mohammadyahia398-design/Mochi/actions/runs/46182299344
+- Result: **success**. The job completed successfully, including engine tests/build, Instagram adapter tests/build, app APK assembly, and artifact upload.
+- Batch 1 and Batch 2 are therefore source-integrated and CI-green. This does not prove runtime injection works inside Instagram or on the owner's HONOR device.
+
+### Batch 3 — Settings & Controls (source integrated; CI pending)
+- Added a native Jetpack Compose control panel with a bespoke dark Liquid Glass visual direction. The UI is Arabic-first and right-to-left.
+- Added official AndroidX Compose UI / Material 3 dependencies and Preferences DataStore for durable local settings.
+- Added a per-target settings model for Instagram, WhatsApp, YouTube, TikTok, and Douyin. Only Instagram is presented as available; unsupported targets are explicitly marked as future work and have no misleading active switches.
+- Added independent Instagram settings for enablement, transparency, blur, saturation, tint color, highlight, shadow, reflection, corner radius/capsule shape, refraction, chromatic aberration, animation intensity, and backdrop capture resolution.
+- Settings are stored under per-app keys in Preferences DataStore. Numeric values are sanitized through the engine's `GlassConfig.sanitized()` before saving or conversion.
+- Added an approximate in-app preview. It is not a real capture of Instagram's backdrop and is labelled accordingly.
+- The interface explicitly states that settings are saved locally and that applying them inside Instagram awaits Batch 4's runtime/configuration bridge.
+- Added unit tests for defaults, unsupported-app defaults, numeric sanitization, color, and capsule radius.
+- Added `DESIGN.md` as the durable UI/interaction contract.
+- GitHub Actions now runs `:app:testDebugUnitTest` as well as engine and adapter tests/builds, then assembles the APK and uploads it with the engine AAR.
+
+### Batch 3 dependencies and sources
+- AndroidX repository: https://github.com/androidx/androidx — Apache-2.0.
+- Jetpack Compose UI/Foundation 1.13.0 and Material 3 1.5.0 — Apache-2.0; stable releases listed by Android Developers on 2026-11-18.
+- Activity Compose 1.13.0 — AndroidX.
+- Preferences DataStore 1.3.0 — Apache-2.0; stable release listed by Android Developers on 2026-10-21.
+- No icon pack or third-party visual kit was added. The design uses Material 3 controls and native Compose shapes.
+- GPL-3.0 LiquidTab and WaThemer source was not copied.
+
+### Batch 3 limitations
+- Batch 3 preferences are local to the MOCHI app. Batch 4 must design and implement a safe configuration delivery bridge to the target process; the Instagram adapter does not consume these values yet.
+- The Instagram enable switch therefore records the intended setting but does not activate/deactivate the hook at this stage.
+- Only Instagram is configured in this batch. Other listed apps are informational placeholders, not implemented adapters.
+- The preview approximates tint, shape, and highlight only. It does not measure target-app blur, shader output, or real backdrop capture.
+- Device UI, touch, font rendering, and accessibility have not yet been checked on the HONOR X9d. CI is not a device test.
+
+### Next gate
+Wait for the Batch 3 GitHub Actions run to finish green. If it fails, inspect and fix the actual failing step. Do not start Batch 4 until the owner reviews the Batch 3 report and explicitly approves it.
