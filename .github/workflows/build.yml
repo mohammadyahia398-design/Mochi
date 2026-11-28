@@ -105,10 +105,13 @@ jobs:
               None,
           )
           if allowed in uses:
-              if declaration is None or declaration.get(android + "protectionLevel") != "signature":
-                  print("SECURITY GATE FAILED: AndroidX receiver permission is not signature-only.")
+              level = "" if declaration is None else (declaration.get(android + "protectionLevel") or "").strip().lower()
+              # apkanalyzer may render Android's PROTECTION_SIGNATURE as the symbolic name
+              # or its manifest integer value (0x2 / 2).
+              if declaration is None or level not in {"signature", "0x2", "2"}:
+                  print("SECURITY GATE FAILED: AndroidX receiver permission protectionLevel was " + repr(level))
                   sys.exit(1)
-              print("Allowed: AndroidX's app-private signature permission for non-exported dynamic receivers.")
+              print("Allowed: AndroidX app-private receiver permission, protectionLevel=" + level)
           print("SECURITY GATE PASSED: no network, camera, microphone, contacts, SMS, call-log, location, storage, package-query, overlay, install, boot, notification or other sensitive permissions.")
           PY
 
