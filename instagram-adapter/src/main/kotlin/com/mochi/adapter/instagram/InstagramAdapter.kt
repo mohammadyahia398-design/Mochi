@@ -123,7 +123,7 @@ private object InstagramTabBarAdapter {
         }
     }
 
-    fun applyConfig(activity: Activity, bar: ViewGroup, config: InstagramRuntimeConfig) {
+    fun applyConfig(bar: ViewGroup, config: InstagramRuntimeConfig) {
         if (!config.shouldApply) {
             uninstall(bar)
             return
@@ -357,7 +357,7 @@ private object InstagramRuntime {
                 InstagramTabBarAdapter.uninstall(candidate)
                 return
             }
-            InstagramTabBarAdapter.applyConfig(activity, candidate, runtimeConfig)
+            InstagramTabBarAdapter.applyConfig(candidate, runtimeConfig)
         }
 
         fun dispose() {
