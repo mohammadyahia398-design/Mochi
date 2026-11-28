@@ -597,3 +597,40 @@ This section supersedes older status statements above where they conflict. Earli
 
 ### Next gate
 Wait for the Batch 3 GitHub Actions run to finish green. If it fails, inspect and fix the actual failing step. Do not start Batch 4 until the owner reviews the Batch 3 report and explicitly approves it.
+
+
+---
+
+## 16. Batch 3 — Post-build audit and hardening (2026-11-28)
+
+**Status:** Source hardening committed; the latest GitHub Actions result must be checked before calling Batch 3 complete. No device test has been performed.
+
+### Confirmed build failure and correction
+- The failed Batch 3 run stopped at `:app:checkDebugAarMetadata`.
+- Exact cause: AndroidX dependencies were present while `android.useAndroidX` was not enabled.
+- Fixed in commit `fcb25c30baf5b4a539e7c921d0df557ed7a604f8` by adding `android.useAndroidX=true` to root `gradle.properties`.
+- The earlier Compose `weight` import correction is a separate source correction; it was not the cause of that failed run.
+
+### Additional verified source corrections
+- `GlassSurfaceDrawable`: backdrop capture failures now use bounded retry backoff rather than remaining permanently disabled after one transient failure. Replacing the backdrop source resets the failure state. A missing backdrop no longer causes an invalidation on every pre-draw.
+- `GlassView`: `release()` is idempotent and removes its pre-draw listener even when called while the view is still attached. A released view does not re-register the listener.
+- `SettingsScreen`: slider labels now reflect the live drag value instead of displaying the previous persisted value until release.
+- `SettingsScreen`: save operations rethrow coroutine cancellation instead of swallowing it inside `runCatching`.
+- `SettingsRepository`: Preferences DataStore now replaces a corrupted preferences file with empty preferences, allowing the app to recover with defaults. Unsupported target apps are forced to remain disabled when saving and reading settings.
+- `.github/workflows/apply-patch.yml`: ZIP extraction now rejects traversal paths, `.git` path components, symlink/special-file entries, duplicate paths, oversized archives/files/patches, and destinations that resolve outside the repository. Workflow files remain excluded from ZIP patching.
+- `.github/workflows/build.yml`: artifact name is now `mochi-debug-build` rather than a stale Batch 2 label.
+
+### Commits in this hardening sequence
+- `d9fb5aa` — recover from transient backdrop capture failures
+- `923e8fc` — make GlassView release safe and idempotent
+- `709abb0` — update slider labels during drag
+- `27ae036` — harden patch ZIP extraction
+- `39c6308` — avoid redundant redraws without a backdrop
+- `ca2933f` — rename build artifact
+- `2ea86fe` — recover corrupted settings and guard unsupported targets
+- `3c0b86a` — preserve coroutine cancellation during saves
+
+### Remaining boundaries
+- Batch 3 settings are persisted in MOCHI but are not yet delivered into the Instagram process. That integration remains Batch 4 and must not be described as working.
+- Instagram runtime behavior, Xposed framework compatibility, and HONOR device compatibility remain unverified.
+- Do not mark this audit complete until the newest Actions run builds all modules, passes all unit tests, and uploads both the APK and engine AAR.
