@@ -138,8 +138,12 @@ class GlassSurfaceDrawable(
         if (backdropFailed && SystemClock.uptimeMillis() < nextBackdropRetryAtMs) return
         try {
             if (!source.hasBackdrop()) {
+                val needsRedraw = recorded || backdropFailed
                 recorded = false
-                invalidateSelf()
+                backdropFailed = false
+                backdropFailureCount = 0
+                nextBackdropRetryAtMs = 0L
+                if (needsRedraw) invalidateSelf()
                 return
             }
             val rect = currentRect() ?: return
