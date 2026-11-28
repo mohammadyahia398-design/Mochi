@@ -68,25 +68,34 @@ jobs:
           :instagram-adapter:assembleDebug
           :app:testDebugUnitTest
           :app:assembleDebug
+          :engine:assembleRelease
+          :instagram-adapter:assembleRelease
+          :app:assembleRelease
           --stacktrace
 
-      - name: Enforce no sensitive permissions in the merged APK
+      - name: Enforce no sensitive permissions in debug and release APKs
         shell: bash
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/debug/app-debug.apk"
           AAPT="${ANDROID_HOME}/build-tools/36.0.0/aapt"
           APKANALYZER="$(find "${ANDROID_HOME}/cmdline-tools" -type f -name apkanalyzer | head -n 1)"
-          test -f "$APK"
+          DEBUG_APK="app/build/outputs/apk/debug/app-debug.apk"
+          RELEASE_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -f "$DEBUG_APK"
+          test -f "$RELEASE_APK"
           test -x "$AAPT"
           test -n "$APKANALYZER"
-          "$AAPT" dump permissions "$APK" | tee /tmp/mochi-apk-permissions.txt
-          "$APKANALYZER" manifest print "$APK" > /tmp/mochi-merged-manifest.xml
-          python3 - <<'PY'
+
+          for APK in "$DEBUG_APK" "$RELEASE_APK"; do
+            echo "Checking permissions: $APK"
+            "$AAPT" dump permissions "$APK"
+            MANIFEST_FILE="/tmp/$(basename "$APK")-manifest.xml"
+            "$APKANALYZER" manifest print "$APK" > "$MANIFEST_FILE"
+            python3 - "$MANIFEST_FILE" <<'PY'
           import sys
           import xml.etree.ElementTree as ET
 
-          manifest = ET.parse("/tmp/mochi-merged-manifest.xml").getroot()
+          manifest = ET.parse(sys.argv[1]).getroot()
           android = "{http://schemas.android.com/apk/res/android}"
           allowed = "com.mochi.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
 
@@ -111,21 +120,31 @@ jobs:
           )
           if allowed in uses:
               level = "" if declaration is None else (declaration.get(android + "protectionLevel") or "").strip().lower()
-              # apkanalyzer may render Android's PROTECTION_SIGNATURE as the symbolic name
-              # or its manifest integer value (0x2 / 2).
               if declaration is None or level not in {"signature", "0x2", "2"}:
                   print("SECURITY GATE FAILED: AndroidX receiver permission protectionLevel was " + repr(level))
                   sys.exit(1)
               print("Allowed: AndroidX app-private receiver permission, protectionLevel=" + level)
-          print("SECURITY GATE PASSED: no network, camera, microphone, contacts, SMS, call-log, location, storage, package-query, overlay, install, boot, notification or other sensitive permissions.")
+          print("SECURITY GATE PASSED: no sensitive permissions in this APK.")
           PY
+          done
 
-      - name: Upload debug APK and engine AAR
+          RELEASE_PACKAGE="$("$AAPT" dump badging "$RELEASE_APK" | sed -nE "s/^package: name='([^']+)'.*/\1/p" | head -n 1)"
+          test "$RELEASE_PACKAGE" = "com.mochi.app"
+          if "$AAPT" dump badging "$RELEASE_APK" | grep -q '^application-debuggable$'; then
+            echo "SECURITY GATE FAILED: release module APK is debuggable."
+            exit 1
+          fi
+          ENTRY="$(unzip -p "$RELEASE_APK" assets/xposed_init)"
+          test "$ENTRY" = "com.mochi.adapter.instagram.InstagramHookEntry"
+          echo "Release module APK is non-debuggable and contains the expected Xposed entry point."
+
+      - name: Upload MOCHI debug and release APKs with engine AAR
         uses: actions/upload-artifact@v6
         with:
-          name: mochi-debug-build
+          name: mochi-module-builds
           path: |
             app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
             engine/build/outputs/aar/*.aar
           if-no-files-found: error
           retention-days: 7

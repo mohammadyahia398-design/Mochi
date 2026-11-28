@@ -4,7 +4,7 @@ The only approved patch mode for MOCHI is the integrated, manager-free LSPatch C
 
 The wrapper `scripts/patch-instagram-safe.sh` requires:
 - the exact pinned LSPatch CLI JAR;
-- the built MOCHI APK (`com.mochi.app`);
+- the non-debuggable MOCHI release APK (`com.mochi.app`);
 - Instagram's original base APK first, followed by any required split APKs.
 
 It invokes LSPatch with `--sigbypasslv 0 --embed <MOCHI.apk>` and does not enable manager mode, signature bypass, debug mode, dex injection, extra permissions, cleartext traffic, DocumentsProvider, GMS redirection or fake signatures.

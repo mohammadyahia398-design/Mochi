@@ -83,7 +83,7 @@ The dedicated CLI workflow prints the resolved dependency graphs for the patcher
 
 ## Source-level MOCHI observations
 
-- The MOCHI app manifest itself declares no Android permissions. It exposes only the launcher Activity and a settings provider.
+- The MOCHI app manifest itself declares no Android permissions. It exposes only the launcher Activity and a settings provider. CI builds debug and non-debuggable release variants; only the release APK is approved for embedding in Instagram.
 - The final merged APK currently includes one AndroidX-generated permission: `com.mochi.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. AndroidX declares it with `protectionLevel="signature"`; it is an app-private guard used to keep dynamic receivers non-exported on older Android versions. It does not grant network, media, contacts, camera, microphone, location, SMS, account, or device-control access. It does not trigger a user permission prompt.
 - The provider's `call` method accepts one read-only settings method, checks the caller package and UID package list, and returns bounded visual parameters. Its general query/insert/update/delete surfaces are inert.
 - DataStore stores only visual values such as blur, tint, transparency, and animation intensity.
